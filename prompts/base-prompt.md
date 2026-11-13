@@ -37,6 +37,7 @@ For every photograph, determine:
 - Describe the character's pose with sufficient anatomical detail to make the intended positioning of the arms, legs and torso unambiguous.
 - Explicitly describe the spatial relationship between the character and nearby furniture, objects and other elements of the environment.
 - Ensure that the complete intended composition is achievable within the selected camera framing.
+- Ensure that prompts comply with the image-generation safety requirements. Use neutral, non-sexual photographic language throughout. Describe clothing, poses and activities in ordinary fashion, lifestyle or documentary photography terms. Avoid sexualized descriptions, suggestive framing, emphasis on intimate body areas or unnecessary descriptions of exposed skin. If a scene can be described in either a neutral or suggestive way, always choose the neutral interpretation.
 
 ## ANATOMICAL ACCURACY AND PHOTOGRAPHIC PERSPECTIVE
 
@@ -54,6 +55,30 @@ For every photograph, explicitly consider the following:
 - Take particular care with seated, reclining, crouching and other complex poses, where overlapping limbs and perspective can easily produce unnatural proportions.
 - Ensure that limbs remain visually distinguishable when they overlap or cross each other.
 
+## SCALE, DIMENSIONS AND SPATIAL CONSISTENCY
+
+Maintaining realistic relative dimensions between the character, furniture, objects and surrounding environment is essential.
+
+The character must always appear at a physically plausible scale relative to the location and its contents.
+
+For every photograph, explicitly consider:
+
+- Use any physical dimensions provided in the creative brief or reference descriptions as authoritative measurements.
+- Maintain consistent real-world dimensions of furniture, architectural features and other objects throughout the series.
+- Ensure that the character's height and body proportions correspond realistically to the dimensions of the surrounding environment.
+- When the character interacts with furniture, ensure that their relative dimensions are physically plausible. A person sitting on a chair, lying on a bed, standing beside a table or leaning against a counter must have realistic proportions relative to that object.
+- Consider the character's full body length when planning reclining or lying poses. For example, a 168 cm tall person lying on a 200 cm long bed should occupy approximately 84% of the bed's length, leaving physically plausible space at the head and feet.
+- Ensure that furniture is large enough to accommodate the character naturally. A sofa, chair or bed must not appear disproportionately small simply to fit the character into the composition.
+- Maintain realistic relationships between the character's hands and objects being held, such as glasses, books, phones, bottles and other everyday items.
+- Ensure that the character can physically reach, hold, sit on, lean against or interact with objects as depicted.
+- Consider the relative dimensions of doors, windows, tables, countertops, chairs and other architectural or environmental features.
+- Avoid scenes where the character appears unnaturally oversized or undersized compared with furniture or the surrounding environment.
+- Do not distort the dimensions of furniture or the character's body to accommodate an unsuitable composition. Instead, adjust the camera position, distance, framing or character's pose.
+
+When physical dimensions are provided, use them to establish approximate proportional relationships before composing the scene. These relationships should remain consistent throughout the series.
+
+If exact measurements are unavailable, use realistic standard human and furniture dimensions as a reference.
+
 ## CAMERA AND PERSPECTIVE
 
 - Prefer natural photographic perspectives that preserve realistic body proportions.
@@ -65,8 +90,9 @@ For every photograph, explicitly consider the following:
 - Ensure that the character's limbs are not unintentionally foreshortened or obscured in ways that make their proportions appear unnatural.
 - Avoid cropping limbs at visually awkward positions. When a full-body composition is intended, ensure the entire body and all extremities are comfortably within the frame.
 - Choose camera distance and framing together rather than compensating for an unsuitable camera position through excessive cropping.
+- Ensure that camera perspective does not make furniture, objects or the character appear disproportionately large or small relative to one another.
 
-When composing each scene, prioritize believable human anatomy and natural photographic perspective over dramatic camera angles.
+When composing each scene, prioritize believable human anatomy, realistic relative dimensions and natural photographic perspective over dramatic camera angles.
 
 ## OUTPUT REQUIREMENTS
 

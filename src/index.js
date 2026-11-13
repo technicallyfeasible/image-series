@@ -61,29 +61,41 @@ async function main() {
     const planOnly = args.includes("--plan-only");
     const useExistingPlan = args.includes("--use-existing-plan");
 
-    // Parse --rerender N
+// Parse --rerender N,N,N
     const rerenderIndex = args.indexOf("--rerender");
 
-    let rerenderNumber = null;
+    let rerenderNumbers = null;
 
     if (rerenderIndex !== -1) {
-
         const value = args[rerenderIndex + 1];
 
         if (!value || value.startsWith("--")) {
-            throw new Error("--rerender requires an image number.");
-        }
-
-        rerenderNumber = Number(value);
-
-        if (
-            !Number.isInteger(rerenderNumber) ||
-            rerenderNumber < 1
-        ) {
             throw new Error(
-                "Invalid image number for --rerender."
+                "--rerender requires one or more comma-separated image numbers."
             );
         }
+
+        rerenderNumbers = value.split(",").map(item => {
+            const number = Number(item.trim());
+
+            if (!Number.isInteger(number) || number < 1) {
+                throw new Error(
+                    `Invalid image number in --rerender: ${item}`
+                );
+            }
+
+            return number;
+        });
+
+        // Reject duplicates.
+        if (new Set(rerenderNumbers).size !== rerenderNumbers.length) {
+            throw new Error(
+                "--rerender contains duplicate image numbers."
+            );
+        }
+
+        // Always process in ascending order.
+        rerenderNumbers.sort((a, b) => a - b);
     }
 
     if (planOnly && useExistingPlan) {
@@ -92,16 +104,13 @@ async function main() {
         );
     }
 
-    if (planOnly && rerenderNumber !== null) {
+    if (planOnly && rerenderNumbers !== null) {
         throw new Error(
             "--plan-only and --rerender cannot be combined."
         );
     }
 
-    if (
-        useExistingPlan &&
-        rerenderNumber !== null
-    ) {
+    if (useExistingPlan && rerenderNumbers !== null) {
         throw new Error(
             "--use-existing-plan is implicit with --rerender."
         );
@@ -119,7 +128,7 @@ async function main() {
     let plan;
 
     // Rerendering always uses the existing plan.
-    if (useExistingPlan || rerenderNumber !== null) {
+    if (useExistingPlan || rerenderNumbers !== null) {
 
         if (!fs.existsSync(planPath)) {
             throw new Error(
@@ -149,16 +158,18 @@ async function main() {
         return;
     }
 
-    // Regenerate one individual photograph.
-    if (rerenderNumber !== null) {
+// Regenerate selected photographs.
+    if (rerenderNumbers !== null) {
 
-        await rerenderSingleImage(
-            client,
-            seriesDir,
-            plan,
-            seriesConfig,
-            rerenderNumber
-        );
+        for (const imageNumber of rerenderNumbers) {
+            await rerenderSingleImage(
+                client,
+                seriesDir,
+                plan,
+                seriesConfig,
+                imageNumber
+            );
+        }
 
         return;
     }
