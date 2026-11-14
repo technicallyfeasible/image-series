@@ -1,5 +1,6 @@
-
+import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { CONFIG } from "./config.js";
 import {
@@ -8,43 +9,67 @@ import {
     saveJson
 } from "./utils.js";
 
-const PLAN_SCHEMA = {
+const PROMPT_BATCH_SIZE = 10;
+
+const MODULE_DIR = path.dirname(fileURLToPath(import.meta.url));
+const PROMPTS_DIR = path.resolve(MODULE_DIR, "../prompts");
+const OUTLINE_PROMPT_FILE = path.join(
+    PROMPTS_DIR,
+    "series-outline-prompt.md"
+);
+const BATCH_PROMPT_FILE = path.join(
+    PROMPTS_DIR,
+    "prompt-batch-prompt.md"
+);
+
+const OUTLINE_SCHEMA = {
     type: "object",
     properties: {
-        series_title: {
-            type: "string"
-        },
-        image_count: {
-            type: "integer"
+        series_title: { type: "string" },
+        image_count: { type: "integer", minimum: 1 },
+        series_description: {
+            type: "object",
+            properties: {
+                character: { type: "string" },
+                location: { type: "string" },
+                visual_style: { type: "string" },
+                continuity_rules: { type: "string" }
+            },
+            required: [
+                "character",
+                "location",
+                "visual_style",
+                "continuity_rules"
+            ],
+            additionalProperties: false
         },
         images: {
             type: "array",
+            minItems: 1,
             items: {
                 type: "object",
                 properties: {
-                    number: {
-                        type: "integer"
-                    },
-                    scene: {
-                        type: "string"
-                    },
-                    action: {
-                        type: "string"
-                    },
+                    number: { type: "integer" },
+                    scene: { type: "string" },
+                    action: { type: "string" },
                     orientation: {
                         type: "string",
                         enum: ["portrait", "landscape"]
                     },
-                    prompt: {
-                        type: "string"
-                    }
+                    state_before: { type: "string" },
+                    state_after: { type: "string" },
+                    camera: { type: "string" },
+                    lighting: { type: "string" }
                 },
                 required: [
                     "number",
                     "scene",
                     "action",
                     "orientation",
-                    "prompt"
+                    "state_before",
+                    "state_after",
+                    "camera",
+                    "lighting"
                 ],
                 additionalProperties: false
             }
@@ -53,47 +78,202 @@ const PLAN_SCHEMA = {
     required: [
         "series_title",
         "image_count",
+        "series_description",
         "images"
     ],
     additionalProperties: false
 };
 
-export async function createSeriesPlan(client, seriesDir, seriesConfig) {
+const BATCH_SCHEMA = {
+    type: "object",
+    properties: {
+        prompts: {
+            type: "array",
+            minItems: 1,
+            items: {
+                type: "object",
+                properties: {
+                    number: { type: "integer" },
+                    scene_prompt: { type: "string" }
+                },
+                required: ["number", "scene_prompt"],
+                additionalProperties: false
+            }
+        }
+    },
+    required: ["prompts"],
+    additionalProperties: false
+};
 
-    console.log("\nPlanning photographic series...");
-
-    const basePrompt = readText(CONFIG.basePromptFile);
-
-    const briefFile = path.resolve(
-        seriesDir,
-        seriesConfig.briefFile
-    );
-
-    const characterFile = path.resolve(
-        seriesDir,
-        seriesConfig.characterSheet
-    );
-
-    const locationFile = path.resolve(
-        seriesDir,
-        seriesConfig.locationSheet
-    );
-
-    const brief = readText(briefFile);
-
-    const character = readImageDataUrl(characterFile);
-    const location = readImageDataUrl(locationFile);
-
+async function createStructuredResponse(client, input, schema, schemaName) {
     const response = await client.responses.create({
         model: CONFIG.plannerModel,
+        input,
+        text: {
+            format: {
+                type: "json_schema",
+                name: schemaName,
+                strict: true,
+                schema
+            }
+        }
+    });
 
-        input: [
+    if (!response.output_text) {
+        throw new Error(`The planner returned no output for ${schemaName}.`);
+    }
+
+    try {
+        return JSON.parse(response.output_text);
+    } catch (error) {
+        throw new Error(
+            `Could not parse planner response for ${schemaName}: ${error.message}`
+        );
+    }
+}
+
+function validateOutline(outline) {
+    if (!outline || !Array.isArray(outline.images) || outline.images.length === 0) {
+        throw new Error("Invalid series outline: no images.");
+    }
+
+    if (outline.image_count !== outline.images.length) {
+        throw new Error(
+            "Outline image count does not match the number of scenes."
+        );
+    }
+
+    const description = outline.series_description;
+
+    for (const field of [
+        "character",
+        "location",
+        "visual_style",
+        "continuity_rules"
+    ]) {
+        if (
+            typeof description?.[field] !== "string" ||
+            !description[field].trim()
+        ) {
+            throw new Error(
+                `Invalid series outline: missing series_description.${field}.`
+            );
+        }
+    }
+
+    outline.images.forEach((image, index) => {
+        if (image.number !== index + 1) {
+            throw new Error(
+                "Invalid outline numbering: image numbers must be consecutive, starting at 1."
+            );
+        }
+
+        if (!["portrait", "landscape"].includes(image.orientation)) {
+            throw new Error(
+                `Invalid orientation for image ${image.number}: ${image.orientation}`
+            );
+        }
+
+        for (const field of [
+            "scene",
+            "action",
+            "state_before",
+            "state_after",
+            "camera",
+            "lighting"
+        ]) {
+            if (
+                typeof image[field] !== "string" ||
+                !image[field].trim()
+            ) {
+                throw new Error(
+                    `Invalid outline: image ${image.number} has an empty ${field}.`
+                );
+            }
+        }
+    });
+}
+
+function assembleFinalPrompt(seriesDescription, scenePrompt) {
+    return [
+        `CHARACTER DESCRIPTION\n${seriesDescription.character}`,
+        `LOCATION DESCRIPTION\n${seriesDescription.location}`,
+        `SCENE, ACTION AND COMPOSITION\n${scenePrompt}`,
+        `PHOTOGRAPHIC STYLE\n${seriesDescription.visual_style}`,
+        `GENERAL CONTINUITY REQUIREMENTS\n${seriesDescription.continuity_rules}`
+    ].join("\n\n");
+}
+
+function validateBatch(batchResult, expectedImages) {
+    if (!batchResult || !Array.isArray(batchResult.prompts)) {
+        throw new Error("Invalid prompt batch: missing prompts array.");
+    }
+
+    if (batchResult.prompts.length !== expectedImages.length) {
+        throw new Error(
+            `Prompt batch size mismatch: expected ${expectedImages.length}, received ${batchResult.prompts.length}.`
+        );
+    }
+
+    const expectedNumbers = new Set(
+        expectedImages.map(image => image.number)
+    );
+    const receivedNumbers = new Set();
+
+    for (const item of batchResult.prompts) {
+        if (!expectedNumbers.has(item.number)) {
+            throw new Error(
+                `Unexpected image number ${item.number} in prompt batch.`
+            );
+        }
+
+        if (receivedNumbers.has(item.number)) {
+            throw new Error(
+                `Duplicate prompt for image ${item.number}.`
+            );
+        }
+
+        if (
+            typeof item.scene_prompt !== "string" ||
+            !item.scene_prompt.trim()
+        ) {
+            throw new Error(
+                `Empty scene prompt for image ${item.number}.`
+            );
+        }
+
+        receivedNumbers.add(item.number);
+    }
+
+    for (const image of expectedImages) {
+        if (!receivedNumbers.has(image.number)) {
+            throw new Error(
+                `Missing prompt for image ${image.number}.`
+            );
+        }
+    }
+}
+
+async function createSeriesOutline(
+    client,
+    outlinePrompt,
+    brief,
+    character,
+    location
+) {
+    return createStructuredResponse(
+        client,
+        [
             {
                 role: "user",
                 content: [
                     {
                         type: "input_text",
-                        text: `${basePrompt}\n\nCREATIVE BRIEF:\n${brief}`
+                        text: outlinePrompt
+                    },
+                    {
+                        type: "input_text",
+                        text: `CREATIVE BRIEF:\n${brief}`
                     },
                     {
                         type: "input_text",
@@ -116,51 +296,209 @@ export async function createSeriesPlan(client, seriesDir, seriesConfig) {
                 ]
             }
         ],
+        OUTLINE_SCHEMA,
+        "photo_series_outline"
+    );
+}
 
-        text: {
-            format: {
-                type: "json_schema",
-                name: "photo_series",
-                strict: true,
-                schema: PLAN_SCHEMA
+async function createPromptBatch(
+    client,
+    batchPrompt,
+    outline,
+    batch,
+    previousImage
+) {
+    const content = [
+        {
+            type: "input_text",
+            text: batchPrompt
+        },
+        {
+            type: "input_text",
+            text: `SHARED SERIES DESCRIPTION:\n${JSON.stringify(outline.series_description, null, 2)}`
+        },
+        {
+            type: "input_text",
+            text: `COMPLETE CHRONOLOGICAL OUTLINE:\n${JSON.stringify(outline.images, null, 2)}`
+        },
+        {
+            type: "input_text",
+            text: previousImage
+                ? `SCENE IMMEDIATELY BEFORE THIS BATCH:\n${JSON.stringify(previousImage, null, 2)}`
+                : "This is the first batch; there is no preceding scene."
+        },
+        {
+            type: "input_text",
+            text: `SCENES TO EXPAND IN THIS BATCH:\n${JSON.stringify(batch, null, 2)}`
+        }
+    ];
+
+    return createStructuredResponse(
+        client,
+        [{ role: "user", content }],
+        BATCH_SCHEMA,
+        "photo_series_prompt_batch"
+    );
+}
+
+export async function createSeriesPlan(
+    client,
+    seriesDir,
+    seriesConfig,
+    { regenerateOutline = false } = {}
+) {
+    console.log("\nPlanning photographic series...");
+
+    const outlinePrompt = readText(OUTLINE_PROMPT_FILE);
+    const batchPrompt = readText(BATCH_PROMPT_FILE);
+
+    const briefFile = path.resolve(
+        seriesDir,
+        seriesConfig.briefFile
+    );
+    const characterFile = path.resolve(
+        seriesDir,
+        seriesConfig.characterSheet
+    );
+    const locationFile = path.resolve(
+        seriesDir,
+        seriesConfig.locationSheet
+    );
+
+    const brief = readText(briefFile);
+    const character = readImageDataUrl(characterFile);
+    const location = readImageDataUrl(locationFile);
+
+    const outlinePath = path.join(seriesDir, CONFIG.outlineFile);
+    const planPath = path.join(seriesDir, CONFIG.planFile);
+
+    let outline;
+
+    if (!regenerateOutline && fs.existsSync(outlinePath)) {
+        console.log(`\nUsing existing outline: ${outlinePath}`);
+        outline = JSON.parse(fs.readFileSync(outlinePath, "utf8"));
+        validateOutline(outline);
+    } else {
+        console.log(
+            "\nCreating series description and chronological outline..."
+        );
+
+        outline = await createSeriesOutline(
+            client,
+            outlinePrompt,
+            brief,
+            character,
+            location
+        );
+
+        validateOutline(outline);
+        saveJson(outlinePath, outline);
+
+        console.log(
+            `Created outline with ${outline.images.length} images.`
+        );
+        console.log(`Saved outline to ${outlinePath}`);
+    }
+
+    if (fs.existsSync(planPath)) {
+        fs.rmSync(planPath);
+    }
+
+    const finalImages = [];
+
+    for (
+        let start = 0;
+        start < outline.images.length;
+        start += PROMPT_BATCH_SIZE
+    ) {
+        const batch = outline.images.slice(
+            start,
+            start + PROMPT_BATCH_SIZE
+        );
+
+        const firstNumber = batch[0].number;
+        const lastNumber = batch[batch.length - 1].number;
+
+        console.log(
+            `\nGenerating detailed prompts for images ${firstNumber}-${lastNumber} of ${outline.image_count}...`
+        );
+
+        const previousImage =
+            start > 0
+                ? outline.images[start - 1]
+                : null;
+
+        const batchResult = await createPromptBatch(
+            client,
+            batchPrompt,
+            outline,
+            batch,
+            previousImage
+        );
+
+        validateBatch(batchResult, batch);
+
+        const promptsByNumber = new Map(
+            batchResult.prompts.map(item => [
+                item.number,
+                item.scene_prompt
+            ])
+        );
+
+        for (const image of batch) {
+            const scenePrompt = promptsByNumber.get(image.number);
+            const prompt = assembleFinalPrompt(
+                outline.series_description,
+                scenePrompt
+            );
+
+            finalImages.push({
+                ...image,
+                prompt
+            });
+
+            console.log(
+                `  Image ${image.number}: ${scenePrompt.length.toLocaleString()} scene-specific characters; ${prompt.length.toLocaleString()} final characters`
+            );
+
+            if (scenePrompt.length < 400) {
+                console.warn(
+                    `  WARNING: Scene-specific prompt for image ${image.number} is unusually short.`
+                );
             }
         }
-    });
-
-    const plan = JSON.parse(response.output_text);
-
-    // Validate the generated plan.
-    if (
-        !Array.isArray(plan.images) ||
-        plan.images.length === 0
-    ) {
-        throw new Error("Invalid plan: no images.");
     }
 
-    if (plan.image_count !== plan.images.length) {
-        throw new Error("Image count mismatch.");
+    const plan = {
+        series_title: outline.series_title,
+        image_count: outline.image_count,
+        series_description: outline.series_description,
+        images: finalImages
+    };
+
+    if (plan.images.length !== plan.image_count) {
+        throw new Error(
+            `Final plan image count mismatch: expected ${plan.image_count}, generated ${plan.images.length}.`
+        );
     }
 
-    plan.images.forEach((image, index) => {
-        if (image.number !== index + 1) {
-            throw new Error("Invalid image numbering.");
-        }
-
-        if (!["portrait", "landscape"].includes(image.orientation)) {
-            throw new Error(`Invalid orientation: ${image.orientation}`);
-        }
-
-        if (!image.prompt.trim()) {
-            throw new Error(`Empty prompt for image ${image.number}`);
-        }
-    });
-
-    const planPath = path.join(seriesDir, CONFIG.planFile);
+    const promptLengths = finalImages.map(
+        image => image.prompt.length
+    );
+    const averageLength = Math.round(
+        promptLengths.reduce((sum, length) => sum + length, 0) /
+            promptLengths.length
+    );
 
     saveJson(planPath, plan);
 
-    console.log(`Created plan with ${plan.images.length} images.`);
-    console.log(`Saved to ${planPath}`);
+    console.log(
+        `\nCreated plan with ${plan.images.length} images.`
+    );
+    console.log(
+        `Prompt lengths: average ${averageLength.toLocaleString()}, shortest ${Math.min(...promptLengths).toLocaleString()}, longest ${Math.max(...promptLengths).toLocaleString()} characters.`
+    );
+    console.log(`Saved final prompts to ${planPath}`);
 
     return plan;
 }

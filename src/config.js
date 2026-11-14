@@ -35,22 +35,16 @@ export const CONFIG = {
         process.env.IMAGE_QUALITY || "high",
 
     imageFormat:
-        process.env.IMAGE_FORMAT || "png",
+        process.env.IMAGE_FORMAT || "jpeg",
 
     imageLongEdge:
         getNumber("IMAGE_LONG_EDGE", 2560),
 
     aspectRatio:
-        process.env.IMAGE_ASPECT_RATIO || "3:2",
-
-    generateImages:
-        process.env.GENERATE_IMAGES !== "false",
+        process.env.IMAGE_ASPECT_RATIO || "16:9",
 
     overwriteImages:
         process.env.OVERWRITE_IMAGES === "true",
-
-    basePromptFile:
-        path.join(projectRoot, "prompts", "base-prompt.md"),
 
     continuityPromptFile: path.join(
         projectRoot,
@@ -58,5 +52,11 @@ export const CONFIG = {
         "continuity-prompt.md"
     ),
 
-    planFile: "prompts.json"
+    moderationErrorRetries: getNumber(
+        "MODERATION_ERROR_RETRIES",
+        1
+    ),
+
+    outlineFile: "series-outline.json",
+    planFile: "series-prompts.json",
 };

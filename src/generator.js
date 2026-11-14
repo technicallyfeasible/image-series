@@ -42,6 +42,12 @@ async function loadImage(filename) {
     );
 }
 
+function isModerationError(error) {
+    return (
+        error.code === "moderation_blocked" ||
+        error.type === "image_generation_user_error"
+    );
+}
 
 export async function generateImage(
     client,
@@ -58,10 +64,10 @@ export async function generateImage(
         (skipExisting || !CONFIG.overwriteImages)
     ) {
         console.log(`Skipping existing image: ${outputFile}`);
-        return;
+        return false;
     }
 
-    const { width, height } = getImageDimensions(
+    const {width, height} = getImageDimensions(
         orientation,
         CONFIG.imageLongEdge,
         CONFIG.aspectRatio
@@ -99,16 +105,53 @@ export async function generateImage(
         finalPrompt += `\n\n${continuityPrompt}`;
     }
 
-    const result = await client.images.edit({
-        model: CONFIG.imageModel,
-        image: images,
-        prompt: finalPrompt,
-        size: `${width}x${height}`,
-        quality: CONFIG.imageQuality,
-        output_format: CONFIG.imageFormat
-    });
 
-    const imageData = result.data?.[0]?.b64_json;
+    const maxRetries = CONFIG.moderationErrorRetries;
+    let result = null;
+
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+
+        try {
+            if (attempt > 0) {
+                console.log(
+                    `API attempt ${attempt + 1}/${maxRetries + 1}`
+                );
+            }
+
+            result = await client.images.edit({
+                model: CONFIG.imageModel,
+                image: images,
+                prompt: finalPrompt,
+                size: `${width}x${height}`,
+                quality: CONFIG.imageQuality,
+                output_format: CONFIG.imageFormat
+            });
+
+            break;
+
+        } catch (error) {
+
+            if (!isModerationError(error)) {
+                throw error;
+            }
+
+            if (attempt < maxRetries) {
+                console.warn(
+                    `Moderation rejection for ${path.basename(outputFile)}. ` +
+                    `Retrying (${attempt + 1}/${maxRetries})...`
+                );
+            } else {
+                console.warn(
+                    `Skipping ${path.basename(outputFile)}: ` +
+                    `moderation rejected all ${maxRetries + 1} attempts.`
+                );
+
+                return false;
+            }
+        }
+    }
+
+    const imageData = result?.data?.[0]?.b64_json;
 
     if (!imageData) {
         throw new Error(`No image returned: ${outputFile}`);
@@ -120,8 +163,9 @@ export async function generateImage(
     );
 
     console.log(`Saved ${outputFile}`);
-}
 
+    return true;
+}
 
 export async function generateSeries(
     client,
@@ -188,37 +232,47 @@ export async function generateSeries(
     }
 
     // --------------------------------------------------
+    // Find the last available image before the start
+    // index. This is the initial continuity reference.
+    // --------------------------------------------------
+
+    let lastAvailableImageFile = null;
+
+    if (usePreviousImage) {
+        for (let i = startIndex - 1; i >= 0; i--) {
+            const candidate = outputFilename(
+                seriesDir,
+                plan.images[i].number,
+                CONFIG.imageFormat
+            );
+
+            if (fs.existsSync(candidate)) {
+                lastAvailableImageFile = candidate;
+                break;
+            }
+        }
+    }
+
+    // --------------------------------------------------
     // Generate remaining photographs
     // --------------------------------------------------
 
     console.log("\nGenerating photographs...\n");
 
     for (const image of plan.images.slice(startIndex)) {
-
         const outputFile = outputFilename(
             seriesDir,
             image.number,
             CONFIG.imageFormat
         );
 
-        // The previous canonical photograph is used
-        // as a continuity reference when enabled.
-        const previousImageFile =
-            usePreviousImage && image.number > 1
-                ? outputFilename(
-                    seriesDir,
-                    image.number - 1,
-                    CONFIG.imageFormat
-                )
-                : null;
-
         console.log(
             `[${image.number}/${plan.images.length}] ${image.scene}`
         );
 
-        if (previousImageFile) {
+        if (lastAvailableImageFile) {
             console.log(
-                `Continuity reference: ${path.basename(previousImageFile)}`
+                `Continuity reference: ${path.basename(lastAvailableImageFile)}`
             );
         }
 
@@ -229,9 +283,15 @@ export async function generateSeries(
             characterFile,
             locationFile,
             outputFile,
-            previousImageFile,
+            lastAvailableImageFile,
             resume
         );
+
+        // Update the reference only if the output exists.
+        // This also handles images skipped after moderation errors.
+        if (usePreviousImage && fs.existsSync(outputFile)) {
+            lastAvailableImageFile = outputFile;
+        }
     }
 
     console.log("\nGeneration completed.");
@@ -244,15 +304,17 @@ export async function rerenderSingleImage(
     seriesConfig,
     imageNumber
 ) {
-    const image = plan.images.find(
+    const imageIndex = plan.images.findIndex(
         item => item.number === imageNumber
     );
 
-    if (!image) {
+    if (imageIndex === -1) {
         throw new Error(
             `Image ${imageNumber} does not exist in the photographic plan.`
         );
     }
+
+    const image = plan.images[imageIndex];
 
     const characterFile = path.resolve(
         seriesDir,
@@ -267,20 +329,23 @@ export async function rerenderSingleImage(
     const usePreviousImage =
         seriesConfig.usePreviousImage === true;
 
-    // Use the original preceding image as continuity reference.
-    const previousImageFile =
-        usePreviousImage && imageNumber > 1
-            ? outputFilename(
-                seriesDir,
-                imageNumber - 1,
-                CONFIG.imageFormat
-            )
-            : null;
+    // Find the most recent available canonical image
+    // preceding this image in the photographic plan.
+    let previousImageFile = null;
 
-    if (previousImageFile && !fs.existsSync(previousImageFile)) {
-        throw new Error(
-            `Previous image required for continuity was not found: ${previousImageFile}`
-        );
+    if (usePreviousImage) {
+        for (let i = imageIndex - 1; i >= 0; i--) {
+            const candidate = outputFilename(
+                seriesDir,
+                plan.images[i].number,
+                CONFIG.imageFormat
+            );
+
+            if (fs.existsSync(candidate)) {
+                previousImageFile = candidate;
+                break;
+            }
+        }
     }
 
     // Determine whether to overwrite or create a new version.
@@ -298,6 +363,8 @@ export async function rerenderSingleImage(
         console.log(
             `Continuity reference: ${path.basename(previousImageFile)}`
         );
+    } else if (usePreviousImage) {
+        console.log("No previous image available for continuity.");
     }
 
     console.log(`Output: ${path.basename(outputFile)}`);
