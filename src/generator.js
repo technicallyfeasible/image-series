@@ -1,53 +1,24 @@
-
 import fs from "node:fs";
 import path from "node:path";
-import { toFile } from "openai";
 
 import { CONFIG } from "./config.js";
+import * as openaiImageApi from "./openai.js";
+import * as grokImageApi from "./grok.js";
 
 import {
     readText,
     outputFilename,
     rerenderOutputFilename,
+    findExistingImageFile,
+    detectImageFormat,
+    filenameForActualFormat,
     getImageDimensions,
     validateDimensions
 } from "./utils.js";
 
-// Load an image with an explicitly defined MIME type.
-async function loadImage(filename) {
-
-    if (!fs.existsSync(filename)) {
-        throw new Error(`Reference image not found: ${filename}`);
-    }
-
-    const ext = path.extname(filename).toLowerCase();
-
-    const mimeTypes = {
-        ".png": "image/png",
-        ".jpg": "image/jpeg",
-        ".jpeg": "image/jpeg",
-        ".webp": "image/webp"
-    };
-
-    const mimeType = mimeTypes[ext];
-
-    if (!mimeType) {
-        throw new Error(`Unsupported image format: ${filename}`);
-    }
-
-    return await toFile(
-        fs.createReadStream(filename),
-        path.basename(filename),
-        { type: mimeType }
-    );
-}
-
-function isModerationError(error) {
-    return (
-        error.code === "moderation_blocked" ||
-        error.type === "image_generation_user_error"
-    );
-}
+const imageApi = CONFIG.imageApi === "grok"
+    ? grokImageApi
+    : openaiImageApi;
 
 export async function generateImage(
     client,
@@ -59,15 +30,17 @@ export async function generateImage(
     previousImageFile = null,
     skipExisting = false
 ) {
+    const existingFile = findExistingImageFile(outputFile);
+
     if (
-        fs.existsSync(outputFile) &&
+        existingFile &&
         (skipExisting || !CONFIG.overwriteImages)
     ) {
-        console.log(`Skipping existing image: ${outputFile}`);
-        return false;
+        console.log(`Skipping existing image: ${existingFile}`);
+        return existingFile;
     }
 
-    const {width, height} = getImageDimensions(
+    const { width, height } = getImageDimensions(
         orientation,
         CONFIG.imageLongEdge,
         CONFIG.aspectRatio
@@ -75,28 +48,28 @@ export async function generateImage(
 
     validateDimensions(width, height);
 
+    const generationSettings = CONFIG.imageApi === "grok"
+        ? `${orientation}, ${CONFIG.grokImageResolution}, quality=${CONFIG.grokImageQuality}`
+        : `${width}x${height}, ${orientation}`;
+
     console.log(
         `Generating ${path.basename(outputFile)} ` +
-        `(${width}x${height}, ${orientation})...`
+        `(${generationSettings}, ${CONFIG.imageApi})...`
     );
 
-    // The first two images always have fixed roles.
-    const images = await Promise.all([
-        loadImage(characterFile),
-        loadImage(locationFile)
-    ]);
-
+    // The first two images always have fixed roles. The previous image,
+    // when available, is always the third reference.
+    const imageFiles = [characterFile, locationFile];
     let finalPrompt = prompt;
 
     if (previousImageFile) {
-
         if (!fs.existsSync(previousImageFile)) {
             throw new Error(
                 `Previous image not found: ${previousImageFile}`
             );
         }
 
-        images.push(await loadImage(previousImageFile));
+        imageFiles.push(previousImageFile);
 
         const continuityPrompt = readText(
             CONFIG.continuityPromptFile
@@ -105,12 +78,10 @@ export async function generateImage(
         finalPrompt += `\n\n${continuityPrompt}`;
     }
 
-
     const maxRetries = CONFIG.moderationErrorRetries;
-    let result = null;
+    let imageResult = null;
 
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
-
         try {
             if (attempt > 0) {
                 console.log(
@@ -118,20 +89,17 @@ export async function generateImage(
                 );
             }
 
-            result = await client.images.edit({
-                model: CONFIG.imageModel,
-                image: images,
+            imageResult = await imageApi.generateImage(client, {
                 prompt: finalPrompt,
-                size: `${width}x${height}`,
-                quality: CONFIG.imageQuality,
-                output_format: CONFIG.imageFormat
+                imageFiles,
+                width,
+                height,
+                orientation
             });
 
             break;
-
         } catch (error) {
-
-            if (!isModerationError(error)) {
+            if (!imageApi.isModerationError(error)) {
                 throw error;
             }
 
@@ -146,25 +114,50 @@ export async function generateImage(
                     `moderation rejected all ${maxRetries + 1} attempts.`
                 );
 
-                return false;
+                return null;
             }
         }
     }
 
-    const imageData = result?.data?.[0]?.b64_json;
-
-    if (!imageData) {
+    const imageBuffer = imageResult?.buffer;
+    if (!Buffer.isBuffer(imageBuffer)) {
         throw new Error(`No image returned: ${outputFile}`);
     }
 
-    fs.writeFileSync(
-        outputFile,
-        Buffer.from(imageData, "base64")
+    // The file signature is authoritative; MIME type is a fallback.
+    const actualFormat = detectImageFormat(
+        imageBuffer,
+        imageResult.mimeType
     );
 
-    console.log(`Saved ${outputFile}`);
+    const actualOutputFile = filenameForActualFormat(
+        outputFile,
+        actualFormat,
+        CONFIG.overwriteImages
+    );
 
-    return true;
+    if (CONFIG.overwriteImages) {
+        const parsedOutput = path.parse(outputFile);
+
+        for (const extension of ["png", "jpg", "jpeg", "webp"]) {
+            const alternateFile = path.join(
+                parsedOutput.dir,
+                `${parsedOutput.name}.${extension}`
+            );
+
+            if (alternateFile !== actualOutputFile && fs.existsSync(alternateFile)) {
+                fs.unlinkSync(alternateFile);
+            }
+        }
+    }
+
+    fs.writeFileSync(actualOutputFile, imageBuffer);
+
+    console.log(
+        `Saved ${actualOutputFile} (${actualFormat.toUpperCase()})`
+    );
+
+    return actualOutputFile;
 }
 
 export async function generateSeries(
@@ -190,24 +183,22 @@ export async function generateSeries(
     console.log(`Character sheet: ${characterFile}`);
     console.log(`Location sheet: ${locationFile}`);
     console.log(`Previous image reference: ${usePreviousImage}`);
+    console.log(`Image API: ${CONFIG.imageApi}`);
 
-    // --------------------------------------------------
-    // Resume: find the first missing canonical image
-    // --------------------------------------------------
-
+    // Resume: find the first image missing in every supported format.
     let startIndex = 0;
 
     if (resume) {
         console.log("\nScanning existing images...");
 
         startIndex = plan.images.findIndex(image => {
-            const filename = outputFilename(
+            const expectedFilename = outputFilename(
                 seriesDir,
                 image.number,
                 CONFIG.imageFormat
             );
 
-            return !fs.existsSync(filename);
+            return !findExistingImageFile(expectedFilename);
         });
 
         if (startIndex === -1) {
@@ -222,20 +213,12 @@ export async function generateSeries(
 
         const nextImage = plan.images[startIndex];
 
-        console.log(
-            `Last completed image: ${lastCompleted}`
-        );
-
-        console.log(
-            `Resuming with image: ${nextImage.number}`
-        );
+        console.log(`Last completed image: ${lastCompleted}`);
+        console.log(`Resuming with image: ${nextImage.number}`);
     }
 
-    // --------------------------------------------------
-    // Find the last available image before the start
-    // index. This is the initial continuity reference.
-    // --------------------------------------------------
-
+    // Find the last available image before the start index, regardless
+    // of whether it was saved as PNG, JPG, JPEG or WebP.
     let lastAvailableImageFile = null;
 
     if (usePreviousImage) {
@@ -246,16 +229,14 @@ export async function generateSeries(
                 CONFIG.imageFormat
             );
 
-            if (fs.existsSync(candidate)) {
-                lastAvailableImageFile = candidate;
+            const existing = findExistingImageFile(candidate);
+
+            if (existing) {
+                lastAvailableImageFile = existing;
                 break;
             }
         }
     }
-
-    // --------------------------------------------------
-    // Generate remaining photographs
-    // --------------------------------------------------
 
     console.log("\nGenerating photographs...\n");
 
@@ -276,7 +257,7 @@ export async function generateSeries(
             );
         }
 
-        await generateImage(
+        const savedFile = await generateImage(
             client,
             image.prompt,
             image.orientation,
@@ -287,10 +268,10 @@ export async function generateSeries(
             resume
         );
 
-        // Update the reference only if the output exists.
-        // This also handles images skipped after moderation errors.
-        if (usePreviousImage && fs.existsSync(outputFile)) {
-            lastAvailableImageFile = outputFile;
+        // Only advance continuity when an image exists. A moderation skip
+        // must not replace the last successful reference.
+        if (usePreviousImage && savedFile) {
+            lastAvailableImageFile = savedFile;
         }
     }
 
@@ -329,8 +310,7 @@ export async function rerenderSingleImage(
     const usePreviousImage =
         seriesConfig.usePreviousImage === true;
 
-    // Find the most recent available canonical image
-    // preceding this image in the photographic plan.
+    // Find the most recent available canonical image preceding this image.
     let previousImageFile = null;
 
     if (usePreviousImage) {
@@ -341,14 +321,15 @@ export async function rerenderSingleImage(
                 CONFIG.imageFormat
             );
 
-            if (fs.existsSync(candidate)) {
-                previousImageFile = candidate;
+            const existing = findExistingImageFile(candidate);
+
+            if (existing) {
+                previousImageFile = existing;
                 break;
             }
         }
     }
 
-    // Determine whether to overwrite or create a new version.
     const outputFile = rerenderOutputFilename(
         seriesDir,
         imageNumber,

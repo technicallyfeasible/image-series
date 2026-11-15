@@ -9,11 +9,11 @@ import {
     rerenderSingleImage
 } from "./generator.js";
 
-
 async function main() {
-
+    // OpenAI is still required for the planner, even when Grok is selected
+    // as the image provider.
     if (!CONFIG.apiKey) {
-        throw new Error("OPENAI_API_KEY is missing.");
+        throw new Error("OPENAI_API_KEY is missing (required for planning).");
     }
 
     const configArgument = process.argv[2];
@@ -32,7 +32,6 @@ async function main() {
     }
 
     const seriesDir = path.dirname(configFile);
-
     const seriesConfig = JSON.parse(
         fs.readFileSync(configFile, "utf8")
     );
@@ -51,19 +50,15 @@ async function main() {
         seriesConfig.usePreviousImage !== undefined &&
         typeof seriesConfig.usePreviousImage !== "boolean"
     ) {
-        throw new Error(
-            "usePreviousImage must be true or false."
-        );
+        throw new Error("usePreviousImage must be true or false.");
     }
 
     const args = process.argv.slice(3);
-
     const planOnly = args.includes("--plan-only");
     const useExistingPlan = args.includes("--use-existing-plan");
 
-// Parse --rerender N,N,N
+    // Parse --rerender N,N,N.
     const rerenderIndex = args.indexOf("--rerender");
-
     let rerenderNumbers = null;
 
     if (rerenderIndex !== -1) {
@@ -87,14 +82,10 @@ async function main() {
             return number;
         });
 
-        // Reject duplicates.
         if (new Set(rerenderNumbers).size !== rerenderNumbers.length) {
-            throw new Error(
-                "--rerender contains duplicate image numbers."
-            );
+            throw new Error("--rerender contains duplicate image numbers.");
         }
 
-        // Always process in ascending order.
         rerenderNumbers.sort((a, b) => a - b);
     }
 
@@ -105,45 +96,33 @@ async function main() {
     }
 
     if (planOnly && rerenderNumbers !== null) {
-        throw new Error(
-            "--plan-only and --rerender cannot be combined."
-        );
+        throw new Error("--plan-only and --rerender cannot be combined.");
     }
 
     if (useExistingPlan && rerenderNumbers !== null) {
-        throw new Error(
-            "--use-existing-plan is implicit with --rerender."
-        );
+        throw new Error("--use-existing-plan is implicit with --rerender.");
     }
 
+    console.log(`Image API provider: ${CONFIG.imageApi}`);
+
+    // This OpenAI client is used by the planner. The image provider adapter
+    // uses it only when IMAGE_API=openai.
     const client = new OpenAI({
         apiKey: CONFIG.apiKey
     });
 
-    const planPath = path.join(
-        seriesDir,
-        CONFIG.planFile
-    );
-
+    const planPath = path.join(seriesDir, CONFIG.planFile);
     let plan;
 
     // Rerendering always uses the existing plan.
     if (useExistingPlan || rerenderNumbers !== null) {
-
         if (!fs.existsSync(planPath)) {
-            throw new Error(
-                `Existing plan not found: ${planPath}`
-            );
+            throw new Error(`Existing plan not found: ${planPath}`);
         }
 
-        plan = JSON.parse(
-            fs.readFileSync(planPath, "utf8")
-        );
-
+        plan = JSON.parse(fs.readFileSync(planPath, "utf8"));
         console.log("Using existing photographic plan.");
-
     } else {
-
         plan = await createSeriesPlan(
             client,
             seriesDir,
@@ -151,16 +130,17 @@ async function main() {
         );
     }
 
-    // Planning-only mode.
     if (planOnly) {
         console.log("\nPlan-only mode: no images generated.");
         console.log(`Review your plan in: ${planPath}`);
         return;
     }
 
-// Regenerate selected photographs.
-    if (rerenderNumbers !== null) {
+    if (CONFIG.imageApi === "grok" && !CONFIG.grokApiKey) {
+        throw new Error("GROK_API_KEY is missing (required by IMAGE_API=grok).");
+    }
 
+    if (rerenderNumbers !== null) {
         for (const imageNumber of rerenderNumbers) {
             await rerenderSingleImage(
                 client,
@@ -174,7 +154,6 @@ async function main() {
         return;
     }
 
-    // Normal full-series generation.
     await generateSeries(
         client,
         seriesDir,

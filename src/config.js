@@ -1,4 +1,3 @@
-
 import dotenv from "dotenv";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -22,14 +21,53 @@ function getNumber(name, defaultValue) {
     return number;
 }
 
+const imageApi = (process.env.IMAGE_API || "openai").trim().toLowerCase();
+
+if (!["openai", "grok"].includes(imageApi)) {
+    throw new Error(
+        `Invalid IMAGE_API: ${imageApi}. Supported values: openai, grok.`
+    );
+}
+
+
+const grokImageResolution =
+    (process.env.GROK_IMAGE_RESOLUTION || "1.5k").trim().toLowerCase();
+
+if (!["1k", "1.5k", "2k"].includes(grokImageResolution)) {
+    throw new Error(
+        `Invalid GROK_IMAGE_RESOLUTION: ${grokImageResolution}. ` +
+        "Supported values: 1k, 1.5k, 2k."
+    );
+}
+
+const grokImageQuality =
+    (process.env.GROK_IMAGE_QUALITY || "auto").trim().toLowerCase();
+
+if (!["low", "medium", "auto"].includes(grokImageQuality)) {
+    throw new Error(
+        `Invalid GROK_IMAGE_QUALITY: ${grokImageQuality}. ` +
+        "Supported values: low, medium, auto."
+    );
+}
+
 export const CONFIG = {
+    // OpenAI remains the provider for planning, regardless of IMAGE_API.
     apiKey: process.env.OPENAI_API_KEY,
 
     plannerModel:
         process.env.OPENAI_PLANNER_MODEL || "gpt-6.1-terra",
 
+    // OpenAI image settings.
     imageModel:
         process.env.OPENAI_IMAGE_MODEL || "gpt-image-2.6-sunburst",
+
+    // Image provider selection and Grok settings.
+    imageApi,
+    grokApiKey: process.env.GROK_API_KEY,
+    grokImageModel:
+        process.env.GROK_IMAGE_MODEL || "grok-imagine-image-2.0",
+    grokImageResolution,
+    grokImageQuality,
 
     imageQuality:
         process.env.IMAGE_QUALITY || "high",
