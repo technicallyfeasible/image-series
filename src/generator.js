@@ -50,7 +50,10 @@ export async function generateImage(
 
     const generationSettings = CONFIG.imageApi === "grok"
         ? `${orientation}, ${CONFIG.grokImageResolution}, quality=${CONFIG.grokImageQuality}`
-        : `${width}x${height}, ${orientation}`;
+        : `${width}x${height}, ${orientation}` +
+            (["jpeg", "jpg", "webp"].includes(CONFIG.imageFormat.toLowerCase())
+                ? `, compression=${CONFIG.openaiOutputCompression}`
+                : "");
 
     console.log(
         `Generating ${path.basename(outputFile)} ` +

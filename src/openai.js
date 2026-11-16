@@ -47,7 +47,12 @@ export async function generateImage(client, {
         prompt,
         size: `${width}x${height}`,
         quality: CONFIG.imageQuality,
-        output_format: CONFIG.imageFormat
+        output_format: CONFIG.imageFormat,
+        ...(["jpeg", "jpg", "webp"].includes(
+            CONFIG.imageFormat.toLowerCase()
+        ) && {
+            output_compression: CONFIG.openaiOutputCompression
+        })
     });
 
     const imageData = result?.data?.[0]?.b64_json;

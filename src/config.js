@@ -40,6 +40,21 @@ if (!["1k", "1.5k", "2k"].includes(grokImageResolution)) {
     );
 }
 
+const openaiOutputCompression = getNumber(
+    "OPENAI_OUTPUT_COMPRESSION",
+    100
+);
+
+if (
+    !Number.isInteger(openaiOutputCompression) ||
+    openaiOutputCompression < 0 ||
+    openaiOutputCompression > 100
+) {
+    throw new Error(
+        "Invalid OPENAI_OUTPUT_COMPRESSION: expected an integer from 0 to 100."
+    );
+}
+
 const grokImageQuality =
     (process.env.GROK_IMAGE_QUALITY || "auto").trim().toLowerCase();
 
@@ -71,6 +86,9 @@ export const CONFIG = {
 
     imageQuality:
         process.env.IMAGE_QUALITY || "high",
+
+    // OpenAI JPEG/WebP encoding compression (0-100; 100 is the default).
+    openaiOutputCompression,
 
     imageFormat:
         process.env.IMAGE_FORMAT || "jpeg",
