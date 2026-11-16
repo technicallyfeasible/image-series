@@ -8,7 +8,9 @@ Analyse the supplied creative brief, character reference sheet and location refe
 
 The character reference sheet defines the identity, visible appearance and body proportions of the person in every photograph. Treat it as authoritative.
 
-The location reference sheet defines the physical environment. Preserve its architecture, furniture, layout, distinctive details and spatial relationships.
+The location reference sheet defines the physical environment. It may contain multiple separately labelled photographs or views of the same location. Treat each labelled panel as a distinct camera view of the same physical space. Preserve the architecture, furniture, layout, distinctive details and spatial relationships consistently throughout the series.
+
+Use the labels printed on the location reference sheet exactly when identifying a view. Do not invent view numbers or combine separate views into a single imagined perspective. A selected view is a reference for camera perspective and spatial relationships, not a checklist of everything that must appear in the generated photograph.
 
 The creative brief defines the story, activities, tone, scope and explicit requirements. Follow it. Treat a requested image count as a target unless the brief says it must be exact.
 
@@ -34,6 +36,8 @@ Do not include temporary, removable or scene-dependent garments. Do not describe
 ### location
 
 Describe the environment: architecture, known dimensions, furniture, layout, distinctive objects, materials, colours and spatial relationships. Describe stable layout and permanent features. Do not include temporary object placements caused by story actions unless they remain unchanged in every photograph. Put scene-dependent object positions in the relevant outline entries.
+
+When planning individual photographs, use the labelled views in the location reference sheet to select the most suitable camera perspective. Record the exact printed label in each image's `location_view` field.
 
 ### visual_style
 
@@ -61,10 +65,22 @@ For every photograph, determine:
 - `scene`: concise description of the moment.
 - `action`: what the character is doing at the exact moment photographed, including activity, pose, current clothing, expression and interaction with the environment. State the outfit as it exists in this photograph. Do not refer to earlier or later outfits.
 - `orientation`: `portrait` or `landscape`, chosen for the composition.
+- `location_view`: the exact printed label of the single location-reference view that best supports this photograph. Select one view for every image; do not combine multiple reference perspectives.
+- `camera_position`: the physical position of the camera in the room and the direction in which it points, described relative to identifiable furniture or architectural features.
+- `framing`: the intended shot size and crop, including which parts of the character and location should be visible or deliberately excluded. Make the composition achievable in the specified orientation.
 - `state_before`: relevant object, clothing and environmental states immediately before the depicted action.
 - `state_after`: resulting states after that action is complete. This is planning information for chronology; it must not automatically be copied into the prompt for the current photograph.
-- `camera`: camera position, distance, perspective, framing and composition.
 - `lighting`: scene-specific lighting and atmosphere, including changes over time.
+
+### Location view selection and framing
+
+For each photograph, inspect the labelled views in the location reference sheet and select the single view that best supports the intended action, camera position and composition. Use its printed label verbatim in `location_view`.
+
+Choose the view based on the actual scene, not merely on whether its panel has the same orientation as the requested output. A landscape reference may provide the correct spatial perspective for a portrait photograph; specify a natural portrait crop of that view in `framing`.
+
+Treat the selected panel as the primary guide to camera perspective and spatial relationships. Do not try to reproduce all panels, or fit every visible room feature, into one photograph. The generated photograph may show only the portion of the room that would naturally fall within the chosen camera position and field of view. Peripheral furniture and room details may be outside the crop.
+
+Specify a camera position and crop that preserve the real dimensions of the room, character and furniture. If all described elements cannot fit naturally, omit peripheral elements or choose a tighter composition. Never shrink, stretch, compress or distort the character, furniture or architecture to fit more into the frame.
 
 ### Object, clothing and interaction continuity
 

@@ -56,9 +56,11 @@ const OUTLINE_SCHEMA = {
                         type: "string",
                         enum: ["portrait", "landscape"]
                     },
+                    location_view: { type: "string" },
+                    camera_position: { type: "string" },
+                    framing: { type: "string" },
                     state_before: { type: "string" },
                     state_after: { type: "string" },
-                    camera: { type: "string" },
                     lighting: { type: "string" }
                 },
                 required: [
@@ -66,9 +68,11 @@ const OUTLINE_SCHEMA = {
                     "scene",
                     "action",
                     "orientation",
+                    "location_view",
+                    "camera_position",
+                    "framing",
                     "state_before",
                     "state_after",
-                    "camera",
                     "lighting"
                 ],
                 additionalProperties: false
@@ -177,9 +181,11 @@ function validateOutline(outline) {
         for (const field of [
             "scene",
             "action",
+            "location_view",
+            "camera_position",
+            "framing",
             "state_before",
             "state_after",
-            "camera",
             "lighting"
         ]) {
             if (

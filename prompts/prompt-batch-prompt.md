@@ -73,9 +73,12 @@ Each `scene_prompt` must describe the complete visible moment without relying on
 
 ### Camera and composition
 
-- Translate the outline's camera description into natural, precise photographic language.
-- Specify camera position, distance, perspective, framing and composition.
-- Ensure the composition is achievable in the selected portrait or landscape framing.
+- Use the outline's `location_view` as the single primary reference for camera perspective and spatial relationships. Respect the exact selected view; do not combine different reference panels into an artificial perspective.
+- Translate `camera_position` and `framing` into natural, precise photographic language. Specify camera position, direction, distance, perspective, shot size and crop.
+- Treat the selected location view as a spatial reference, not a checklist of elements that must all appear. Include only room features that would naturally fall within the specified field of view.
+- The requested portrait or landscape orientation must be achievable from the specified camera position and crop. A portrait photograph should show a naturally framed vertical portion of the room, not a compressed version of the entire room. A landscape photograph may accommodate a wider view when appropriate.
+- If all described room elements cannot fit naturally, omit peripheral elements or use a tighter crop. Prioritize the subject and intended action.
+- Never shrink, stretch, compress or distort the character, furniture or architecture to fit more elements into the frame. Preserve their real-world dimensions and natural proportions.
 - For full-body photographs, keep the entire body and extremities comfortably in frame unless a different crop is specified.
 - Prefer natural perspectives that preserve realistic body proportions. Avoid extreme wide-angle perspectives and close distances that exaggerate nearer body parts.
 - Avoid placing hands, feet, arms or legs unusually close to the camera.
@@ -112,6 +115,7 @@ The character must appear at a physically plausible scale relative to the locati
 - Maintain realistic relationships between hands and objects being held.
 - Ensure the character can physically reach, hold, sit on, lean against or interact with objects as depicted.
 - Do not distort furniture or body dimensions to accommodate an unsuitable composition. Adjust pose, camera position, distance or framing.
+- The character and furniture must retain their natural real-world scale in every orientation. If the requested composition cannot accommodate all elements at their correct dimensions, crop out less important room features rather than making the person or furniture smaller or compressing the room.
 - When exact measurements are unavailable, use realistic standard human and furniture dimensions.
 
 ## Safety and language
