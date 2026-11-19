@@ -54,12 +54,15 @@ Each `scene_prompt` must describe the complete visible moment without relying on
 
 ### Action, pose and expression
 
-- Describe the exact moment, including activity, action and expression.
-- Explicitly describe the pose with sufficient anatomical detail to make the positioning of arms, hands, legs, feet and torso unambiguous wherever visible.
-- Specify which hand or body part performs each action.
-- Make the character's orientation and relationship to the camera clear.
-- Describe physical interaction with furniture and nearby objects.
-- Ensure the pose is natural, balanced and physically achievable.
+- Describe the exact moment, including each subject's activity, action and expression.
+- Establish each subject's overall body orientation and relationship to the camera before describing individual body parts or appendages.
+- Use anatomical left and right relative to the individual subject. Distinguish these from camera-left/right and room-left/right whenever ambiguity is possible.
+- Describe supporting surfaces, contact points and weight-bearing positions where relevant.
+- Explicitly describe visible parts and movements with enough anatomical detail to make the pose unambiguous. Specify which hand, limb or other body part performs each action.
+- Keep the orientation of the head, neck, torso and limbs mutually compatible. A subject looking towards the camera must not require an unnatural compensating twist or bend elsewhere in the body.
+- For multiple subjects, describe each one's orientation independently and make their relative positions, contact and interactions clear.
+- Describe physical interaction with furniture, objects and other subjects.
+- Ensure the complete pose is natural, balanced and physically achievable.
 
 ### Object states and spatial relationships
 
@@ -91,17 +94,18 @@ Each `scene_prompt` must describe the complete visible moment without relying on
 - Preserve the shared visual style while allowing plausible changes in natural light, practical lights and atmosphere.
 - Do not introduce lighting sources or environmental conditions that contradict the scene or chronology.
 
-## Anatomical accuracy
+## Anatomical and pose coherence
 
-Anatomical accuracy and realistic human proportions are essential throughout the series.
+Anatomical accuracy and physically coherent poses are essential for every subject throughout the series.
 
-- Maintain natural relative dimensions of arms, legs, hands, feet, torso and head.
-- Keep limb lengths and body proportions consistent between photographs.
-- Ensure shoulders, elbows, wrists, hips, knees and ankles are positioned naturally and connect correctly.
-- Hands and feet must have realistic sizes, shapes and anatomical structures.
-- Avoid distorted joints, duplicated limbs, fused fingers, unnaturally bent extremities or other anatomical inconsistencies.
-- Take particular care with seated, reclining, crouching and other complex poses.
-- Ensure overlapping limbs remain visually distinguishable.
+- Preserve each subject's natural anatomy, proportions, joint structure and range of movement. For human subjects, maintain consistent body proportions and natural relative dimensions of the torso, head and limbs between photographs.
+- Ensure visible joints and body connections are positioned naturally and functionally. Avoid distorted joints, duplicated or missing limbs, fused or malformed digits, unnaturally bent extremities and other anatomical inconsistencies.
+- Keep the orientation of connected body sections coherent. The head and neck must follow a natural alignment with the torso; gaze or attention towards the camera must not produce extreme neck rotation, backward bending or an implausible head position.
+- Ensure that limbs, appendages and other articulated parts can occupy their specified positions simultaneously without impossible twisting, bending or collisions.
+- Keep supporting contacts, balance and weight distribution physically plausible. A subject leaning, sitting, standing or reclining must be supported by the surfaces and body parts described.
+- For multiple subjects, preserve the independent anatomy and orientation of each. Their bodies must not merge, intersect implausibly or occupy conflicting space.
+- Ensure overlapping limbs and body parts remain visually distinguishable. Take particular care with seated, reclining, crouching, interacting and other complex poses.
+- Do not resolve contradictory instructions by distorting anatomy. If necessary, simplify the pose while preserving the intended action and composition.
 
 ## Scale, dimensions and spatial consistency
 

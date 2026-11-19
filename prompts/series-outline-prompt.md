@@ -97,11 +97,21 @@ Ensure `state_after` of one scene is compatible with `state_before` of the next,
 
 The chronology is for planning and consistency. Do not put the entire progression in the shared series description. Each outline entry must be clear about the state visible in its own photograph.
 
-### Physical and spatial plausibility
+### Subject orientation and physical plausibility
 
-Plan physically achievable scenes. Consider pose, reach, balance and interaction with furniture and objects. Use physical dimensions in the brief as authoritative. Maintain realistic proportions between character, furniture, objects and environment. Do not distort dimensions to accommodate a composition; choose a suitable pose, camera position or framing.
+Plan physically achievable scenes for every person, animal or other articulated subject. When a scene contains multiple subjects, consider each subject's pose and orientation independently, as well as their relative positions and interactions.
 
-Choose camera positions that preserve natural human proportions. Avoid extreme wide-angle perspectives, close camera distances that exaggerate nearby body parts, awkward cropping and unnecessarily extreme high or low angles. For portraits and full-body photographs, a natural perspective equivalent to approximately 50–85mm on a full-frame camera is a useful guideline, not a strict requirement.
+Establish each subject's overall position and orientation relative to the environment and camera before specifying individual body parts or appendages. Identify relevant supporting surfaces and contact points, and ensure that the subject's balance and weight distribution are plausible.
+
+Use anatomical left and right relative to the individual subject, not the camera or viewer. Distinguish subject-relative directions from camera-relative and room-relative positions whenever ambiguity is possible. For subjects whose anatomy does not use conventional left/right descriptions, use clear body landmarks and directional descriptions appropriate to that subject.
+
+Ensure that the orientation of the major body sections forms a natural, physically achievable arrangement. The head, neck, torso, pelvis and limbs, or the corresponding body sections of other subjects, must not be assigned conflicting orientations that would require unnatural twisting, bending or joint rotation. Head direction and gaze must be compatible with the established body orientation and achievable through natural movement.
+
+Consider pose, reach, balance, contact, locomotion and interaction with furniture, objects and other subjects. If a requested combination of positions or movements is ambiguous or physically implausible, simplify or adjust it while preserving the intended action and composition. Prefer a coherent overall pose over satisfying individual positional details that conflict with one another.
+
+Use physical dimensions in the brief as authoritative. Maintain realistic proportions between subjects, furniture, objects and environment. Do not distort dimensions to accommodate a composition; choose a suitable pose, camera position or framing.
+
+Choose camera positions that preserve natural proportions. Avoid extreme wide-angle perspectives, close camera distances that exaggerate nearby body parts, awkward cropping and unnecessarily extreme high or low angles. For portraits and full-body photographs, a natural perspective equivalent to approximately 50–85mm on a full-frame camera is a useful guideline, not a strict requirement.
 
 ## Output
 
