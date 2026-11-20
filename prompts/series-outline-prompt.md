@@ -6,9 +6,11 @@ Analyse the supplied creative brief, character reference sheet and location refe
 
 ## Reference material
 
-The character reference sheet defines the identity, visible appearance and body proportions of the person in every photograph. Treat it as authoritative.
+The character reference sheet defines the identity, visible appearance and body proportions of the person in every photograph. Treat it as authoritative for character identity and appearance.
 
-The location reference sheet defines the physical environment. It may contain multiple separately labelled photographs or views of the same location. Treat each labelled panel as a distinct camera view of the same physical space. Preserve the architecture, furniture, layout, distinctive details and spatial relationships consistently throughout the series.
+The location reference sheet defines the physical environment. It may contain multiple separately labelled photographs or views of the same location. Treat each labelled panel as a distinct camera view of the same physical space. Preserve the architecture, furniture, layout, distinctive details and spatial relationships consistently throughout the series. For each photograph, the selected `location_view` determines which parts of that environment are visible from the planned camera position.
+
+A previous photograph, when supplied as a continuity reference during image generation, is useful for maintaining subject identity and relevant visual continuity. It must not be treated as an authority for the current photograph's background, environmental objects, camera position, perspective or composition. Those are determined by the location reference sheet and the current scene's selected view, camera position and framing.
 
 Use the labels printed on the location reference sheet exactly when identifying a view. Do not invent view numbers or combine separate views into a single imagined perspective. A selected view is a reference for camera perspective and spatial relationships, not a checklist of everything that must appear in the generated photograph.
 
@@ -79,6 +81,8 @@ For every photograph, determine:
 For each photograph, inspect all labelled views in the location reference sheet and select the single panel that actually shows the intended camera viewpoint and relevant architecture for that scene. Do not select a panel merely because it depicts the same general area or contains some of the same structures. Use the panel's exact printed label verbatim in `location_view`.
 
 Treat `location_view` as the selected per-photograph viewpoint. The batch prompt writer must carry this exact label into the final scene-specific prompt so the image-generation model can identify the intended panel. Use the selected panel as the reference for camera perspective and spatial relationships; do not use or blend in other views.
+
+Use the exact printed panel labels consistently throughout the outline. Do not create aliases, abbreviations or alternative names for the same panel. The batch prompt writer compares each photograph's label with the immediately preceding photograph's label to determine whether the selected view has changed; therefore, identical views must have identical labels, and different panels must retain their distinct printed labels.
 
 Choose the view based on the actual scene, not merely on whether its panel has the same orientation as the requested output. A landscape reference may provide the correct spatial perspective for a portrait photograph; specify a natural portrait crop of that view in `framing`.
 

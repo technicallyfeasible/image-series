@@ -8,6 +8,20 @@ The shared series description is inserted into every final prompt programmatical
 
 The final prompt consists of the shared character description, shared location description, your scene-specific text, shared visual style and shared continuity rules. It must work independently; the image-generation model will not have access to the outline or other prompts.
 
+## Reference image roles and priority
+
+The supplied reference images have distinct, non-interchangeable roles:
+
+- **Character reference sheet:** Authoritative for character identity, appearance and body proportions.
+- **Location reference sheet:** Authoritative for the physical environment, architecture, spatial layout and camera viewpoints. For each photograph, use the single panel selected by its exact `location_view` label as the reference for the visible setting and camera perspective.
+- **Previous photograph, when supplied:** A continuity reference for the subject's identity, appearance and relevant visual details carried forward from the preceding photograph. It must not override the character reference sheet or the selected location view.
+
+Do not transfer background objects, architecture, furniture, vegetation, scenery, camera position, perspective or composition from the previous photograph into the current one. These are determined by the selected location view, camera position and framing in the current outline entry.
+
+The previous photograph may show a different location view, camera angle or composition. Do not assume that its background or visible objects remain present in the current photograph.
+
+When references contain conflicting information, follow the authority assigned above. The current scene description and selected location view determine what is visible in the photograph.
+
 ## Use the complete outline without leaking future events
 
 Use the complete chronological outline to reason about the story and maintain consistency. The outline is planning material, not text to copy into an individual image prompt.
@@ -39,6 +53,24 @@ For each image, use its `state_before`, `action` and `state_after` to determine 
 The immediately preceding outline entry may be used to check what has already happened. Carry forward only changes that have actually occurred by the current photograph. Never carry forward a change belonging to a later photograph.
 
 The outline is authoritative for scene order, action, orientation and camera concept. Do not change them. Clarify details when needed without contradicting the outline or shared series description.
+
+## Previous and current location-view continuity
+
+For each photograph, compare its exact `location_view` label with the `location_view` label of the immediately preceding photograph in the complete chronological outline. The previous photograph supplied as an image reference corresponds to that preceding outline entry.
+
+Make this comparison yourself while preparing the batch. Do not ask the image-generation model to infer, inspect or decide whether the viewpoint has changed.
+
+- **If the labels are identical:** Do not add a location-view-change notice. The continuity prompt governs environmental continuity for the same view. Preserve the identity and placement of recognisable environmental objects and their established states, subject to the current scene's actions, camera position and framing.
+- **If the labels differ:** Add the following explicit instruction near the beginning of the current `scene_prompt`, immediately after its `LOCATION VIEW` line. Substitute the exact labels from the two outline entries:
+
+  `LOCATION VIEW CHANGE: The previous photograph used [exact previous location_view label]; this photograph uses [exact current location_view label]. Use the selected current location view as the authority for the background, visible objects, architecture and spatial relationships. Do not carry over background elements or their apparent positions from the previous photograph unless they are independently visible in the current view.`
+
+- **For the first photograph:** There is no preceding photograph, so do not add a location-view-change notice.
+- Compare the exact labels, not your impression of whether two views look similar. A different label means the view has changed; an identical label means it has not.
+- Do not alter, shorten or paraphrase either label in the notice.
+- The notice controls background and environmental continuity only. Character identity and relevant subject continuity must still be maintained across photographs.
+
+Include the notice only when the selected `location_view` label changes. Do not add generic warnings about other panels to every prompt.
 
 ## Requirements for every scene-specific prompt
 
@@ -83,6 +115,7 @@ Each `scene_prompt` must describe the complete visible moment without relying on
 - Identify the panel with that exact label in the supplied location reference sheet as the reference for this photograph's camera viewpoint, perspective and visible spatial relationships. Use the selected panel as the viewpoint reference; do not use or blend in other views.
 - The selected view establishes the viewpoint and spatial layout, while `camera_position` and `framing` specify the intended camera placement and crop. Translate them into natural, precise photographic language: camera position, direction, distance, perspective, shot size and crop. A tighter crop or a different output orientation is permitted, but it must remain physically consistent with the selected view.
 - Treat the selected location view as a spatial reference, not a checklist of elements that must all appear. Include only features that would naturally fall within the specified field of view.
+- Only include environmental objects and structures that are visible from the selected location view and fall within the specified camera framing. An object described in the shared location description is not automatically visible in every photograph.
 - The requested portrait or landscape orientation must be achievable from the specified camera position and crop. A portrait photograph should show a naturally framed vertical portion of the room, not a compressed version of the entire room. A landscape photograph may accommodate a wider view when appropriate.
 - If all described room elements cannot fit naturally, omit peripheral elements or use a tighter crop. Prioritize the subject and intended action.
 - Never shrink, stretch, compress or distort the character, furniture or architecture to fit more elements into the frame. Preserve their real-world dimensions and natural proportions.
