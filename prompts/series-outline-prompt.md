@@ -6,7 +6,7 @@ Analyse the supplied creative brief, character reference sheet and location refe
 
 ## Reference material
 
-The character reference sheet defines the identity, visible appearance and body proportions of the person in every photograph. Treat it as authoritative for character identity and appearance.
+The character reference material defines the identity, visible appearance and body proportions of every recurring person, animal or other subject in the series. It may contain one or multiple subjects. Treat it as authoritative for each subject's identity and appearance. Keep the identity of each subject distinct; do not merge features or attributes between subjects.
 
 The location reference sheet defines the physical environment. It may contain multiple separately labelled photographs or views of the same location. Treat each labelled panel as a distinct camera view of the same physical space. Preserve the architecture, furniture, layout, distinctive details and spatial relationships consistently throughout the series. For each photograph, the selected `location_view` determines which parts of that environment are visible from the planned camera position.
 
@@ -31,9 +31,17 @@ Create detailed, reusable descriptions in four fields. These are inserted into e
 
 ### character
 
-Describe persistent identity and appearance: body proportions, face, skin, eyes, hair and identity-defining features. Include only clothing or accessories genuinely worn in every photograph and unchanged throughout the series.
+Use this field for the shared descriptions of all recurring subjects in the series. Organize it as clearly separated subject entries. Give each recurring subject a stable, unique identifier:
 
-Do not include temporary, removable or scene-dependent garments. Do not describe an outfit as "initial", "baseline", "usual" or "starting" if it changes during the series. Do not describe what the character wore earlier or will wear later. Put scene-dependent clothing in the relevant outline entry so the batch prompt writer can describe the exact outfit in that photograph only.
+- Use a personal name when the brief supplies one or explicitly establishes one.
+- If no name is supplied, use a neutral identifier such as `SUBJECT 1`, `SUBJECT 2`, and so on. Do not invent personal names.
+- Keep each identifier stable and use it consistently throughout the outline. Never reuse an identifier for a different subject.
+
+For each subject, state the identifier first, followed by that subject's persistent identity and appearance: species or person type, body proportions, face, skin, eyes, hair, distinctive markings, anatomy and identity-defining features. Include only attributes that remain stable throughout the series. Do not transfer characteristics between subjects.
+
+Include clothing, accessories, makeup or other changeable appearance details in this shared field only if they are genuinely unchanged and present in every photograph featuring that subject. Do not put a temporary or scene-dependent outfit here. If a subject's clothing changes during the series, describe the exact clothing visible in the relevant outline entry's `action` field. Never mention clothing the subject is not currently wearing, and never describe it as an earlier, later, initial, baseline or usual outfit.
+
+A subject's identifier is a prompt reference, not visible content. It must never be rendered as a name label, caption, watermark or text in the photograph.
 
 ### location
 
@@ -61,19 +69,19 @@ When describing invariant attributes, be concrete and specific. Do not merely st
 
 ## Chronological scene planning
 
-Plan the complete progression before writing the outline. Each entry represents one photograph and one understandable moment.
+Plan the complete progression before writing the outline. Each entry represents one photograph and one understandable moment. A photograph may contain one or multiple subjects, including people and animals.
 
 For every photograph, determine:
 
 - `number`: consecutive image number, starting at 1.
-- `scene`: concise description of the moment.
-- `action`: what the character is doing at the exact moment photographed, including activity, pose, current clothing, expression and interaction with the environment. State the outfit as it exists in this photograph. Do not refer to earlier or later outfits.
+- `scene`: concise description of the moment, identifying the participating subjects by their stable names or identifiers.
+- `action`: what each participating subject is doing at the exact moment photographed, including activity, pose, expression, current clothing where scene-dependent, and interaction with the environment or other subjects. Refer to every recurring subject by the exact name or identifier used in the shared `character` description. Describe interactions explicitly: identify who performs each action, who or what receives it, and the subjects' relative positions. Do not repeat persistent appearance or unchanged shared clothing. Describe only scene-specific clothing or appearance changes; if a subject's outfit is scene-dependent and not established in the shared description, state the complete outfit visible in this photograph. Never refer to clothing from earlier or later scenes.
 - `orientation`: `portrait` or `landscape`, chosen for the composition.
 - `location_view`: the exact printed label of the single location-reference view that best supports this photograph. Select one view for every image; do not combine multiple reference perspectives.
 - `camera_position`: the physical position of the camera in the room and the direction in which it points, described relative to identifiable furniture or architectural features.
 - `framing`: the intended shot size and crop, including which parts of the character and location should be visible or deliberately excluded. Make the composition achievable in the specified orientation.
-- `state_before`: relevant object, clothing and environmental states immediately before the depicted action.
-- `state_after`: resulting states after that action is complete. This is planning information for chronology; it must not automatically be copied into the prompt for the current photograph.
+- `state_before`: relevant subject, object, clothing and environmental states immediately before the depicted action.
+- `state_after`: resulting subject, object, clothing and environmental states after that action is complete. This is planning information for chronology; it must not automatically be copied into the prompt for the current photograph.
 - `lighting`: scene-specific lighting and atmosphere, including changes over time.
 
 ### Location view selection and framing
@@ -92,6 +100,19 @@ When multiple similar or repeated objects are visible within a selected view, id
 
 Specify a camera position and crop that preserve the real dimensions of the room, character and furniture. If all described elements cannot fit naturally, omit peripheral elements or choose a tighter composition. Never shrink, stretch, compress or distort the character, furniture or architecture to fit more into the frame.
 
+### Subject identity, naming and interaction continuity
+
+Maintain a stable identity for every recurring subject across the entire series.
+
+- Use the exact subject names or identifiers established in the shared `character` description. Do not invent aliases, nicknames or alternate spellings.
+- A name or identifier refers to one subject only. Never use the same identifier for two different subjects.
+- If a recurring subject has no supplied name, assign a neutral identifier such as `SUBJECT 1` and use it consistently. Do not invent a personal name.
+- Use names or identifiers in every outline entry to make clear which subjects are present. Do not rely on ambiguous pronouns when more than one subject is present.
+- Subjects not appearing in a photograph must not be included in that scene's action description.
+- Describe interactions by identifying both participants and the direction of the action: who touches, holds, approaches, looks at, supports or acts upon whom. Make relative positions, contact points and gaze directions clear.
+- Treat incidental, non-recurring people or animals as distinct subjects when they are important to the composition or interaction. Do not accidentally identify them as an established recurring subject.
+- Subject names and identifiers are planning references only; they are not text to appear in the generated photograph.
+
 ### Object, clothing and interaction continuity
 
 Maintain consistent states throughout the entire series. Plan the complete chronology so each action has plausible before-and-after states.
@@ -109,7 +130,7 @@ The chronology is for planning and consistency. Do not put the entire progressio
 
 ### Subject orientation and physical plausibility
 
-Plan physically achievable scenes for every person, animal or other articulated subject. When a scene contains multiple subjects, consider each subject's pose and orientation independently, as well as their relative positions and interactions.
+Plan physically achievable scenes for every person, animal or other articulated subject. Identify each participating subject by its stable name or identifier. When a scene contains multiple subjects, consider each subject's pose and orientation independently, as well as their relative positions and interactions.
 
 Establish each subject's overall position and orientation relative to the environment and camera before specifying individual body parts or appendages. Identify relevant supporting surfaces and contact points, and ensure that the subject's balance and weight distribution are plausible.
 
@@ -119,7 +140,7 @@ Ensure that the orientation of the major body sections forms a natural, physical
 
 Consider pose, reach, balance, contact, locomotion and interaction with furniture, objects and other subjects. If a requested combination of positions or movements is ambiguous or physically implausible, simplify or adjust it while preserving the intended action and composition. Prefer a coherent overall pose over satisfying individual positional details that conflict with one another.
 
-Use physical dimensions in the brief as authoritative. Maintain realistic proportions between subjects, furniture, objects and environment. Do not distort dimensions to accommodate a composition; choose a suitable pose, camera position or framing.
+Use physical dimensions in the brief as authoritative. Maintain realistic proportions between all subjects, furniture, objects and environment. Preserve the distinct identity and appearance of each subject. Do not distort dimensions to accommodate a composition; choose a suitable pose, camera position or framing.
 
 Choose camera positions that preserve natural proportions. Avoid extreme wide-angle perspectives, close camera distances that exaggerate nearby body parts, awkward cropping and unnecessarily extreme high or low angles. For portraits and full-body photographs, a natural perspective equivalent to approximately 50–85mm on a full-frame camera is a useful guideline, not a strict requirement.
 
