@@ -37,11 +37,11 @@ Do not include temporary, removable or scene-dependent garments. Do not describe
 
 ### location
 
-Describe the complete physical environment across the series: architecture, known dimensions, furniture, layout, distinctive objects, materials, colours and spatial relationships. This is an environmental inventory, not a description of what must be visible in every photograph and not a substitute for the labelled camera views in the location reference sheet. Elements described here may be outside a particular photograph's field of view, hidden by other structures or entirely absent from its composition.
+This field is inserted into every final image prompt. Therefore, describe only broad environmental characteristics that genuinely apply to every photograph and are safe to repeat unchanged: for example, the general type of setting, overall season, or consistent ambient qualities. Keep it concise.
 
-Describe stable layout and permanent features. Do not include temporary object placements caused by story actions unless they remain unchanged in every photograph. Put scene-dependent object positions in the relevant outline entries.
+Do NOT put a complete environmental inventory in this shared field. Do not list specific landmarks, trees, doorways, paths, furniture, structures, objects or spatial relationships that are visible only from some viewpoints. Do not describe details merely because they exist somewhere in the physical location. Such details belong only in the view-specific location description written for an individual scene by the batch prompt writer.
 
-When planning individual photographs, use the labelled views in the location reference sheet to select the most suitable camera perspective. Record the exact printed label in each image's `location_view` field. The selected view, camera position and framing determine which parts of the complete environment are actually visible in that photograph.
+The planner may and should use the complete location reference sheet, brief and its own understanding of the entire physical environment to reason about layout, object identity and viewpoint selection. That complete knowledge is planning context, not text to pass to the image-generation model. For each photograph, record the exact printed label of the selected panel in `location_view`; the selected panel, camera position and framing determine which environmental details belong in that photograph.
 
 ### visual_style
 
@@ -80,13 +80,11 @@ For every photograph, determine:
 
 For each photograph, inspect all labelled views in the location reference sheet and select the single panel that actually shows the intended camera viewpoint and relevant architecture for that scene. Do not select a panel merely because it depicts the same general area or contains some of the same structures. Use the panel's exact printed label verbatim in `location_view`.
 
-Treat `location_view` as the selected per-photograph viewpoint. The batch prompt writer must carry this exact label into the final scene-specific prompt so the image-generation model can identify the intended panel. Use the selected panel as the reference for camera perspective and spatial relationships; do not use or blend in other views.
-
-Use the exact printed panel labels consistently throughout the outline. Do not create aliases, abbreviations or alternative names for the same panel. The batch prompt writer compares each photograph's label with the immediately preceding photograph's label to determine whether the selected view has changed; therefore, identical views must have identical labels, and different panels must retain their distinct printed labels.
+Treat `location_view` as the selected per-photograph viewpoint. The batch prompt writer must carry this exact label into the final scene-specific prompt so the image-generation model can identify the intended panel. Use only the selected panel as the source for the scene's view-specific environmental description, camera perspective and visible spatial relationships; do not use or blend in other views when describing what appears in the photograph. The planner may consult all panels to understand the complete layout and select the correct view, but details from other panels must not leak into the current scene description.
 
 Choose the view based on the actual scene, not merely on whether its panel has the same orientation as the requested output. A landscape reference may provide the correct spatial perspective for a portrait photograph; specify a natural portrait crop of that view in `framing`.
 
-Do not try to reproduce all panels, or fit every visible room feature, into one photograph. The generated photograph may show only the portion of the environment that would naturally fall within the chosen camera position and field of view. Features described in the shared location description may be outside the crop, hidden or not visible from this viewpoint. Peripheral furniture and environmental details may be outside the crop.
+Do not try to reproduce all panels, or fit every visible room feature, into one photograph. The generated photograph may show only the portion of the environment that would naturally fall within the chosen camera position and field of view. The batch prompt writer must describe only environmental elements actually visible in the selected panel and relevant to the current framing. Do not mention elements from other views or include absent, hidden, off-frame or out-of-view objects even to say that they are absent. Peripheral furniture and environmental details may be omitted entirely.
 
 When a location contains similar or easily confused features (such as an outer gateway and a separate tower doorway), identify the intended feature by its exact position and distinctive physical characteristics. Make the camera position and framing refer to that same feature consistently. Do not use an ambiguous generic name if it could refer to more than one structure.
 
