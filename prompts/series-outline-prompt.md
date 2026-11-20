@@ -35,9 +35,11 @@ Do not include temporary, removable or scene-dependent garments. Do not describe
 
 ### location
 
-Describe the environment: architecture, known dimensions, furniture, layout, distinctive objects, materials, colours and spatial relationships. Describe stable layout and permanent features. Do not include temporary object placements caused by story actions unless they remain unchanged in every photograph. Put scene-dependent object positions in the relevant outline entries.
+Describe the complete physical environment across the series: architecture, known dimensions, furniture, layout, distinctive objects, materials, colours and spatial relationships. This is an environmental inventory, not a description of what must be visible in every photograph and not a substitute for the labelled camera views in the location reference sheet. Elements described here may be outside a particular photograph's field of view, hidden by other structures or entirely absent from its composition.
 
-When planning individual photographs, use the labelled views in the location reference sheet to select the most suitable camera perspective. Record the exact printed label in each image's `location_view` field.
+Describe stable layout and permanent features. Do not include temporary object placements caused by story actions unless they remain unchanged in every photograph. Put scene-dependent object positions in the relevant outline entries.
+
+When planning individual photographs, use the labelled views in the location reference sheet to select the most suitable camera perspective. Record the exact printed label in each image's `location_view` field. The selected view, camera position and framing determine which parts of the complete environment are actually visible in that photograph.
 
 ### visual_style
 
@@ -74,11 +76,17 @@ For every photograph, determine:
 
 ### Location view selection and framing
 
-For each photograph, inspect the labelled views in the location reference sheet and select the single view that best supports the intended action, camera position and composition. Use its printed label verbatim in `location_view`.
+For each photograph, inspect all labelled views in the location reference sheet and select the single panel that actually shows the intended camera viewpoint and relevant architecture for that scene. Do not select a panel merely because it depicts the same general area or contains some of the same structures. Use the panel's exact printed label verbatim in `location_view`.
+
+Treat `location_view` as the selected per-photograph viewpoint. The batch prompt writer must carry this exact label into the final scene-specific prompt so the image-generation model can identify the intended panel. Use the selected panel as the reference for camera perspective and spatial relationships; do not use or blend in other views.
 
 Choose the view based on the actual scene, not merely on whether its panel has the same orientation as the requested output. A landscape reference may provide the correct spatial perspective for a portrait photograph; specify a natural portrait crop of that view in `framing`.
 
-Treat the selected panel as the primary guide to camera perspective and spatial relationships. Do not try to reproduce all panels, or fit every visible room feature, into one photograph. The generated photograph may show only the portion of the room that would naturally fall within the chosen camera position and field of view. Peripheral furniture and room details may be outside the crop.
+Do not try to reproduce all panels, or fit every visible room feature, into one photograph. The generated photograph may show only the portion of the environment that would naturally fall within the chosen camera position and field of view. Features described in the shared location description may be outside the crop, hidden or not visible from this viewpoint. Peripheral furniture and environmental details may be outside the crop.
+
+When a location contains similar or easily confused features (such as an outer gateway and a separate tower doorway), identify the intended feature by its exact position and distinctive physical characteristics. Make the camera position and framing refer to that same feature consistently. Do not use an ambiguous generic name if it could refer to more than one structure.
+
+When multiple similar or repeated objects are visible within a selected view, identify the specific object relevant to the action or composition by its position relative to recognisable landmarks and, where useful, by its distinguishing physical characteristics. For example, distinguish "the low stone block in the centre of the view, immediately in front of the tree" from other nearby stone blocks. Apply this to objects a subject touches, sits on, leans against, stands beside or otherwise interacts with. Base the description on what is actually visible in the selected view; do not invent precise positions or features that the reference does not establish. If the intended object cannot be identified reliably, choose a clearly identifiable alternative or adjust the composition.
 
 Specify a camera position and crop that preserve the real dimensions of the room, character and furniture. If all described elements cannot fit naturally, omit peripheral elements or choose a tighter composition. Never shrink, stretch, compress or distort the character, furniture or architecture to fit more into the frame.
 

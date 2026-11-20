@@ -72,13 +72,17 @@ Each `scene_prompt` must describe the complete visible moment without relying on
 - Objects not yet moved must remain in their current positions, even if they move in a later scene.
 - Include relevant background details that contribute to continuity or composition.
 - Explicitly describe spatial relationships between the character, furniture, objects and other important elements.
+- When multiple similar or repeated objects are visible, identify the specific object involved by its position relative to recognisable landmarks in the selected location view and, where useful, by its distinguishing appearance. For example, say "the low stone block in the centre of the view, immediately in front of the tree" rather than simply "the stone".
+- Apply this precision to objects a subject touches, sits on, leans against, stands beside or otherwise interacts with, as well as to important background features. Use descriptions that let the image model distinguish the intended object from nearby alternatives.
+- Ground these descriptions in the selected reference view and the established location layout. Do not invent an object's position or distinguishing features when the reference does not establish them; instead choose an identifiable object or describe the uncertainty conservatively.
 - Do not introduce unsupported objects or state changes.
 
 ### Camera and composition
 
-- Use the outline's `location_view` as the single primary reference for camera perspective and spatial relationships. Respect the exact selected view; do not combine different reference panels into an artificial perspective.
-- Translate `camera_position` and `framing` into natural, precise photographic language. Specify camera position, direction, distance, perspective, shot size and crop.
-- Treat the selected location view as a spatial reference, not a checklist of elements that must all appear. Include only room features that would naturally fall within the specified field of view.
+- Begin every scene-specific prompt with an explicit location-view instruction using the exact `location_view` label from the outline, for example: `LOCATION VIEW: Tower Entrance.` Preserve the label's spelling and wording exactly; do not paraphrase, shorten, translate or invent it.
+- Identify the panel with that exact label in the supplied location reference sheet as the reference for this photograph's camera viewpoint, perspective and visible spatial relationships. Use the selected panel as the viewpoint reference; do not use or blend in other views.
+- The selected view establishes the viewpoint and spatial layout, while `camera_position` and `framing` specify the intended camera placement and crop. Translate them into natural, precise photographic language: camera position, direction, distance, perspective, shot size and crop. A tighter crop or a different output orientation is permitted, but it must remain physically consistent with the selected view.
+- Treat the selected location view as a spatial reference, not a checklist of elements that must all appear. Include only features that would naturally fall within the specified field of view.
 - The requested portrait or landscape orientation must be achievable from the specified camera position and crop. A portrait photograph should show a naturally framed vertical portion of the room, not a compressed version of the entire room. A landscape photograph may accommodate a wider view when appropriate.
 - If all described room elements cannot fit naturally, omit peripheral elements or use a tighter crop. Prioritize the subject and intended action.
 - Never shrink, stretch, compress or distort the character, furniture or architecture to fit more elements into the frame. Preserve their real-world dimensions and natural proportions.
@@ -87,6 +91,8 @@ Each `scene_prompt` must describe the complete visible moment without relying on
 - Avoid placing hands, feet, arms or legs unusually close to the camera.
 - Avoid extreme high or low angles unless required by the outline.
 - Choose camera distance and framing together rather than compensating through excessive cropping.
+- When the location contains similar-looking or functionally related architectural features (for example, multiple doorways, arches, gates, corridors or stairways), identify the intended feature by its distinctive location and physical characteristics. Do not rely on generic terms such as "the arch", "the entrance" or "the passage" when more than one feature could match. Use the same distinguishing terminology consistently throughout the scene description.
+- Do not substitute a visually prominent feature from another reference panel for the specific feature selected by the outline. If the scene concerns a particular doorway, tower, gateway or other structure, explicitly distinguish it from other similar structures when necessary.
 
 ### Lighting and photographic treatment
 
