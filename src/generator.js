@@ -20,11 +20,26 @@ const imageApi = CONFIG.imageApi === "grok"
     ? grokImageApi
     : openaiImageApi;
 
+function referenceImagesFor(image, seriesDir, seriesConfig, locationFile, previousImageFile) {
+    const byName = new Map(seriesConfig.characters.map(character => [character.name.trim(), character.characterSheet]));
+    const characterFiles = image.subjects.map(name => {
+        if (!byName.has(name)) throw new Error(`Unknown subject "${name}" in image ${image.number}.`);
+        return path.resolve(seriesDir, byName.get(name));
+    });
+    const files = [...characterFiles, locationFile];
+    if (previousImageFile) files.push(previousImageFile);
+    if (files.length > CONFIG.maxReferenceImages) {
+        throw new Error(`Image ${image.number} needs ${files.length} reference images, exceeding MAX_REFERENCE_IMAGES=${CONFIG.maxReferenceImages} (subjects: ${image.subjects.join(", ")}).`);
+    }
+    return characterFiles;
+}
+
 export async function generateImage(
     client,
     prompt,
     orientation,
-    characterFile,
+    subjectNames,
+    characterFiles,
     locationFile,
     outputFile,
     previousImageFile = null,
@@ -60,10 +75,16 @@ export async function generateImage(
         `(${generationSettings}, ${CONFIG.imageApi})...`
     );
 
-    // The first two images always have fixed roles. The previous image,
-    // when available, is always the third reference.
-    const imageFiles = [characterFile, locationFile];
+    // Character references follow scene subject order, then location, then
+    // the optional previous photograph.
+    const imageFiles = [...characterFiles, locationFile];
+    const subjectReferenceMap = characterFiles.map((_filename, index) =>
+        `${index + 1}. ${subjectNames[index]} character sheet`
+    );
+    subjectReferenceMap.push(`${subjectReferenceMap.length + 1}. location reference sheet`);
     let finalPrompt = prompt;
+
+    finalPrompt += `\n\nREFERENCE IMAGE ORDER\n${subjectReferenceMap.join("\n")}\nMatch each character sheet to the exact named subject in this scene. The location reference follows all character sheets.`;
 
     if (previousImageFile) {
         if (!fs.existsSync(previousImageFile)) {
@@ -73,6 +94,7 @@ export async function generateImage(
         }
 
         imageFiles.push(previousImageFile);
+        finalPrompt += "\nThe final attached image is the previous photograph and is for subject continuity only.";
 
         const continuityPrompt = readText(
             CONFIG.continuityPromptFile
@@ -168,22 +190,18 @@ export async function generateSeries(
     seriesDir,
     plan,
     seriesConfig,
-    resume = false
+    resume = false,
+    referenceImage = null
 ) {
-    const characterFile = path.resolve(
-        seriesDir,
-        seriesConfig.characterSheet
-    );
-
     const locationFile = path.resolve(
         seriesDir,
         seriesConfig.locationSheet
     );
 
-    const usePreviousImage =
+    const usePreviousImage = Boolean(referenceImage) ||
         seriesConfig.usePreviousImage === true;
 
-    console.log(`Character sheet: ${characterFile}`);
+    console.log(`Character sheets: ${seriesConfig.characters.map(character => character.name).join(", ")}`);
     console.log(`Location sheet: ${locationFile}`);
     console.log(`Previous image reference: ${usePreviousImage}`);
     console.log(`Image API: ${CONFIG.imageApi}`);
@@ -222,9 +240,9 @@ export async function generateSeries(
 
     // Find the last available image before the start index, regardless
     // of whether it was saved as PNG, JPG, JPEG or WebP.
-    let lastAvailableImageFile = null;
+    let lastAvailableImageFile = referenceImage;
 
-    if (usePreviousImage) {
+    if (!referenceImage && usePreviousImage) {
         for (let i = startIndex - 1; i >= 0; i--) {
             const candidate = outputFilename(
                 seriesDir,
@@ -264,7 +282,8 @@ export async function generateSeries(
             client,
             image.prompt,
             image.orientation,
-            characterFile,
+            image.subjects,
+            referenceImagesFor(image, seriesDir, seriesConfig, locationFile, lastAvailableImageFile),
             locationFile,
             outputFile,
             lastAvailableImageFile,
@@ -273,7 +292,7 @@ export async function generateSeries(
 
         // Only advance continuity when an image exists. A moderation skip
         // must not replace the last successful reference.
-        if (usePreviousImage && savedFile) {
+        if (!referenceImage && usePreviousImage && savedFile) {
             lastAvailableImageFile = savedFile;
         }
     }
@@ -286,7 +305,8 @@ export async function rerenderSingleImage(
     seriesDir,
     plan,
     seriesConfig,
-    imageNumber
+    imageNumber,
+    referenceImage = null
 ) {
     const imageIndex = plan.images.findIndex(
         item => item.number === imageNumber
@@ -300,23 +320,18 @@ export async function rerenderSingleImage(
 
     const image = plan.images[imageIndex];
 
-    const characterFile = path.resolve(
-        seriesDir,
-        seriesConfig.characterSheet
-    );
-
     const locationFile = path.resolve(
         seriesDir,
         seriesConfig.locationSheet
     );
 
-    const usePreviousImage =
+    const usePreviousImage = Boolean(referenceImage) ||
         seriesConfig.usePreviousImage === true;
 
     // Find the most recent available canonical image preceding this image.
-    let previousImageFile = null;
+    let previousImageFile = referenceImage;
 
-    if (usePreviousImage) {
+    if (!referenceImage && usePreviousImage) {
         for (let i = imageIndex - 1; i >= 0; i--) {
             const candidate = outputFilename(
                 seriesDir,
@@ -357,7 +372,8 @@ export async function rerenderSingleImage(
         client,
         image.prompt,
         image.orientation,
-        characterFile,
+        image.subjects,
+        referenceImagesFor(image, seriesDir, seriesConfig, locationFile, previousImageFile),
         locationFile,
         outputFile,
         previousImageFile

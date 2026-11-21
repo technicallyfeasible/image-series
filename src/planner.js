@@ -50,6 +50,7 @@ const OUTLINE_SCHEMA = {
                 type: "object",
                 properties: {
                     number: { type: "integer" },
+                    subjects: { type: "array", minItems: 1, items: { type: "string" } },
                     scene: { type: "string" },
                     action: { type: "string" },
                     orientation: {
@@ -65,6 +66,7 @@ const OUTLINE_SCHEMA = {
                 },
                 required: [
                     "number",
+                    "subjects",
                     "scene",
                     "action",
                     "orientation",
@@ -136,7 +138,7 @@ async function createStructuredResponse(client, input, schema, schemaName) {
     }
 }
 
-function validateOutline(outline) {
+function validateOutline(outline, characterNames) {
     if (!outline || !Array.isArray(outline.images) || outline.images.length === 0) {
         throw new Error("Invalid series outline: no images.");
     }
@@ -169,6 +171,17 @@ function validateOutline(outline) {
         if (image.number !== index + 1) {
             throw new Error(
                 "Invalid outline numbering: image numbers must be consecutive, starting at 1."
+            );
+        }
+
+        if (
+            !Array.isArray(image.subjects) ||
+            image.subjects.length === 0 ||
+            new Set(image.subjects).size !== image.subjects.length ||
+            image.subjects.some(name => !characterNames.has(name))
+        ) {
+            throw new Error(
+                `Invalid subjects for image ${image.number}: list unique configured character names.`
             );
         }
 
@@ -264,7 +277,7 @@ async function createSeriesOutline(
     client,
     outlinePrompt,
     brief,
-    character,
+    characters,
     location
 ) {
     return createStructuredResponse(
@@ -281,15 +294,10 @@ async function createSeriesOutline(
                         type: "input_text",
                         text: `CREATIVE BRIEF:\n${brief}`
                     },
-                    {
-                        type: "input_text",
-                        text: "CHARACTER REFERENCE SHEET:"
-                    },
-                    {
-                        type: "input_image",
-                        image_url: character,
-                        detail: "high"
-                    },
+                    ...characters.flatMap(character => ([
+                        { type: "input_text", text: `CHARACTER REFERENCE: ${character.name}\nDESCRIPTION: ${character.description}` },
+                        { type: "input_image", image_url: character.image, detail: "high" }
+                    ])),
                     {
                         type: "input_text",
                         text: "LOCATION REFERENCE SHEET:"
@@ -312,7 +320,8 @@ async function createPromptBatch(
     batchPrompt,
     outline,
     batch,
-    previousImage
+    previousImage,
+    characters
 ) {
     const content = [
         {
@@ -336,7 +345,11 @@ async function createPromptBatch(
         {
             type: "input_text",
             text: `SCENES TO EXPAND IN THIS BATCH:\n${JSON.stringify(batch, null, 2)}`
-        }
+        },
+        ...characters.flatMap(character => ([
+            { type: "input_text", text: `CHARACTER REFERENCE FOR ${character.name}: ${character.description}` },
+            { type: "input_image", image_url: character.image, detail: "high" }
+        ]))
     ];
 
     return createStructuredResponse(
@@ -362,18 +375,29 @@ export async function createSeriesPlan(
         seriesDir,
         seriesConfig.briefFile
     );
-    const characterFile = path.resolve(
-        seriesDir,
-        seriesConfig.characterSheet
-    );
+    if (!Array.isArray(seriesConfig.characters) || seriesConfig.characters.length === 0) {
+        throw new Error("Configuration must include a non-empty characters array; each character needs name, characterSheet, and description.");
+    }
+    const characters = seriesConfig.characters.map(character => {
+        if (!character.name?.trim() || !character.description?.trim() || !character.characterSheet) {
+            throw new Error("Each character needs name, characterSheet, and description.");
+        }
+        return {
+            name: character.name.trim(),
+            description: character.description.trim(),
+            image: readImageDataUrl(path.resolve(seriesDir, character.characterSheet))
+        };
+    });
+    const characterNames = new Set(characters.map(character => character.name));
+    if (characterNames.size !== characters.length) throw new Error("Character names must be unique.");
     const locationFile = path.resolve(
         seriesDir,
         seriesConfig.locationSheet
     );
 
     const brief = readText(briefFile);
-    const character = readImageDataUrl(characterFile);
     const location = readImageDataUrl(locationFile);
+
 
     const outlinePath = path.join(seriesDir, CONFIG.outlineFile);
     const planPath = path.join(seriesDir, CONFIG.planFile);
@@ -383,7 +407,7 @@ export async function createSeriesPlan(
     if (!regenerateOutline && fs.existsSync(outlinePath)) {
         console.log(`\nUsing existing outline: ${outlinePath}`);
         outline = JSON.parse(fs.readFileSync(outlinePath, "utf8"));
-        validateOutline(outline);
+        validateOutline(outline, characterNames);
     } else {
         console.log(
             "\nCreating series description and chronological outline..."
@@ -393,11 +417,11 @@ export async function createSeriesPlan(
             client,
             outlinePrompt,
             brief,
-            character,
+            characters,
             location
         );
 
-        validateOutline(outline);
+        validateOutline(outline, characterNames);
         saveJson(outlinePath, outline);
 
         console.log(
@@ -422,6 +446,9 @@ export async function createSeriesPlan(
             start + PROMPT_BATCH_SIZE
         );
 
+        const batchNames = new Set(batch.flatMap(image => image.subjects));
+        const batchCharacters = characters.filter(character => batchNames.has(character.name));
+
         const firstNumber = batch[0].number;
         const lastNumber = batch[batch.length - 1].number;
 
@@ -439,7 +466,8 @@ export async function createSeriesPlan(
             batchPrompt,
             outline,
             batch,
-            previousImage
+            previousImage,
+            batchCharacters
         );
 
         validateBatch(batchResult, batch);
@@ -473,6 +501,18 @@ export async function createSeriesPlan(
                 );
             }
         }
+
+        // Persist each completed batch so the plan can be inspected while
+        // later prompt batches are still being generated.
+        saveJson(planPath, {
+            series_title: outline.series_title,
+            image_count: outline.image_count,
+            series_description: outline.series_description,
+            images: finalImages
+        });
+        console.log(
+            `Saved partial prompt plan (${finalImages.length}/${outline.image_count} images) to ${planPath}`
+        );
     }
 
     const plan = {

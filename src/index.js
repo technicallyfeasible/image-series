@@ -21,7 +21,7 @@ async function main() {
     if (!configArgument || configArgument.startsWith("--")) {
         throw new Error(
             "Usage: node src/index.js <series.json> " +
-            "[--plan-only] [--use-existing-plan] [--rerender N]"
+            "[--plan-only] [--use-existing-plan] [--rerender N] [--reference IMAGE]"
         );
     }
 
@@ -36,14 +36,17 @@ async function main() {
         fs.readFileSync(configFile, "utf8")
     );
 
-    for (const field of [
-        "characterSheet",
-        "locationSheet",
-        "briefFile"
-    ]) {
+    for (const field of ["locationSheet", "briefFile"]) {
         if (!seriesConfig[field]) {
             throw new Error(`Missing configuration field: ${field}`);
         }
+    }
+
+    if ("characterSheet" in seriesConfig) {
+        throw new Error("characterSheet is no longer supported; use characters: [{ name, characterSheet, description }].");
+    }
+    if (!Array.isArray(seriesConfig.characters) || seriesConfig.characters.length === 0) {
+        throw new Error("Missing configuration field: characters (a non-empty array).");
     }
 
     if (
@@ -87,6 +90,28 @@ async function main() {
         }
 
         rerenderNumbers.sort((a, b) => a - b);
+    }
+
+    const referenceIndex = args.indexOf("--reference");
+    let referenceImage = null;
+    if (referenceIndex !== -1) {
+        const value = args[referenceIndex + 1];
+        if (!value || value.startsWith("--")) {
+            throw new Error("--reference requires a path to an image file.");
+        }
+        const workingDirectoryPath = path.resolve(value);
+        const seriesDirectoryPath = path.resolve(seriesDir, value);
+        referenceImage = fs.existsSync(workingDirectoryPath)
+            ? workingDirectoryPath
+            : seriesDirectoryPath;
+        if (!fs.existsSync(referenceImage) || !fs.statSync(referenceImage).isFile()) {
+            throw new Error(
+                `Reference image not found: checked ${workingDirectoryPath} and ${seriesDirectoryPath}`
+            );
+        }
+        if (!/[.]((png)|(jpe?g)|(webp))$/i.test(referenceImage)) {
+            throw new Error("--reference must point to a PNG, JPG/JPEG, or WebP image.");
+        }
     }
 
     if (planOnly && useExistingPlan) {
@@ -147,7 +172,8 @@ async function main() {
                 seriesDir,
                 plan,
                 seriesConfig,
-                imageNumber
+                imageNumber,
+                referenceImage
             );
         }
 
@@ -159,7 +185,8 @@ async function main() {
         seriesDir,
         plan,
         seriesConfig,
-        useExistingPlan
+        useExistingPlan,
+        referenceImage
     );
 }
 

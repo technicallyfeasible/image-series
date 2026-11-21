@@ -29,6 +29,11 @@ if (!["openai", "grok"].includes(imageApi)) {
     );
 }
 
+const maxReferenceImages = getNumber("MAX_REFERENCE_IMAGES", 5);
+if (!Number.isInteger(maxReferenceImages) || maxReferenceImages < 2 || maxReferenceImages > 5) {
+    throw new Error("Invalid MAX_REFERENCE_IMAGES: expected an integer from 2 to 5.");
+}
+
 
 const grokImageResolution =
     (process.env.GROK_IMAGE_RESOLUTION || "1.5k").trim().toLowerCase();
@@ -112,6 +117,10 @@ export const CONFIG = {
         "MODERATION_ERROR_RETRIES",
         1
     ),
+
+    // Shared provider-safe ceiling; Grok Imagine edits accept up to five
+    // source images. Generation reserves slots for location/continuity.
+    maxReferenceImages,
 
     outlineFile: "series-outline.json",
     planFile: "series-prompts.json",

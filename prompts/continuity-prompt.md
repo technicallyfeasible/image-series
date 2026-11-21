@@ -1,16 +1,16 @@
 ## CONTINUITY REFERENCE INSTRUCTIONS
 
-Three reference images have been provided, in this exact order:
+Reference images have a variable count and are supplied in this order:
 
-1. **CHARACTER REFERENCE:** Defines the identity, facial or other identifying features, anatomy, body proportions and persistent appearance of the recurring subject or subjects. It may contain multiple people or animals. Match each subject to the correct named entry or identifier in the shared character description.
-2. **LOCATION REFERENCE:** Defines the physical environment, architecture, furniture, layout and distinctive objects. This is the authoritative reference for the location. The current main prompt identifies the selected location view and includes a view-specific description.
-3. **PREVIOUS PHOTOGRAPH:** Shows an earlier photograph in this series. Use it as an additional reference for the identity and continuity of recurring subjects only, subject to the rules below.
+1. **Named character reference sheets:** One image per subject visible in the current scene, each preceded by its exact configured name. Each sheet defines only that character's identity, features, anatomy and persistent appearance.
+2. **Location reference:** The next image after the character sheets; defines the physical environment and selected camera view.
+3. **Previous photograph (optional):** The final image when supplied; use only for subject continuity, subject to the rules below.
 
 ### Subject identity and continuity
 
 The shared character description assigns a name or stable identifier to each recurring subject. These names and identifiers are used only to distinguish subjects in the prompt. They are not visible content and must never be rendered as text, labels, captions or watermarks.
 
-Use the character reference as the primary authority for each subject's identity, face, anatomy, body proportions, distinctive markings and persistent appearance. Use the previous photograph to help preserve the recognizable identity of each recurring subject, matching each individual to the correct shared name or identifier. Never transfer facial features, body characteristics, clothing or other identity details from one subject to another.
+Use each named character reference sheet as the primary authority for that subject's identity, face, anatomy, body proportions, distinctive markings and persistent appearance. Use the optional previous photograph to help preserve recognizable identities. Never transfer facial features, body characteristics, clothing or other identity details from one subject to another.
 
 When multiple subjects appear, keep each one's identity, anatomy and appearance distinct. Do not merge subjects or confuse which person or animal a name or identifier refers to. A name or identifier always refers to the same individual throughout the series.
 
