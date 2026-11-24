@@ -4,6 +4,7 @@ import path from "node:path";
 import { CONFIG } from "./config.js";
 import * as openaiImageApi from "./openai.js";
 import * as grokImageApi from "./grok.js";
+import * as byteplusImageApi from "./byteplus.js";
 
 import {
     readText,
@@ -16,9 +17,11 @@ import {
     validateDimensions
 } from "./utils.js";
 
-const imageApi = CONFIG.imageApi === "grok"
-    ? grokImageApi
-    : openaiImageApi;
+const imageApis = {
+    openai: openaiImageApi,
+    grok: grokImageApi,
+    byteplus: byteplusImageApi
+};
 
 function referenceImagesFor(image, seriesDir, seriesConfig, locationFile, previousImageFile) {
     const byName = new Map(seriesConfig.characters.map(character => [character.name.trim(), character.characterSheet]));
@@ -105,6 +108,7 @@ export async function generateImage(
 
     const maxRetries = CONFIG.moderationErrorRetries;
     let imageResult = null;
+    let activeProvider = CONFIG.imageApi;
 
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
         try {
@@ -114,7 +118,7 @@ export async function generateImage(
                 );
             }
 
-            imageResult = await imageApi.generateImage(client, {
+            imageResult = await imageApis[activeProvider].generateImage(client, {
                 prompt: finalPrompt,
                 imageFiles,
                 width,
@@ -124,7 +128,7 @@ export async function generateImage(
 
             break;
         } catch (error) {
-            if (!imageApi.isModerationError(error)) {
+            if (!imageApis[activeProvider].isModerationError(error)) {
                 throw error;
             }
 
@@ -133,6 +137,24 @@ export async function generateImage(
                     `Moderation rejection for ${path.basename(outputFile)}. ` +
                     `Retrying (${attempt + 1}/${maxRetries})...`
                 );
+            } else if (activeProvider === CONFIG.imageApi && CONFIG.moderationFallback) {
+                activeProvider = CONFIG.moderationFallback;
+                console.warn(
+                    `Moderation rejected ${CONFIG.imageApi}; retrying with ${activeProvider}.`
+                );
+                try {
+                    imageResult = await imageApis[activeProvider].generateImage(client, {
+                        prompt: finalPrompt,
+                        imageFiles,
+                        width,
+                        height,
+                        orientation
+                    });
+                } catch (fallbackError) {
+                    if (!imageApis[activeProvider].isModerationError(fallbackError)) throw fallbackError;
+                    console.warn(`Skipping ${path.basename(outputFile)}: moderation rejected fallback provider ${activeProvider}.`);
+                    return null;
+                }
             } else {
                 console.warn(
                     `Skipping ${path.basename(outputFile)}: ` +
@@ -204,7 +226,8 @@ export async function generateSeries(
     console.log(`Character sheets: ${seriesConfig.characters.map(character => character.name).join(", ")}`);
     console.log(`Location sheet: ${locationFile}`);
     console.log(`Previous image reference: ${usePreviousImage}`);
-    console.log(`Image API: ${CONFIG.imageApi}`);
+    console.log(`Image API: ${CONFIG.imageApi}` +
+        (CONFIG.moderationFallback ? ` (moderation fallback: ${CONFIG.moderationFallback})` : ""));
 
     // Resume: find the first image missing in every supported format.
     let startIndex = 0;

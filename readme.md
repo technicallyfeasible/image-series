@@ -1,6 +1,6 @@
 # Image Series
 
-Image Series is a command-line tool for turning a creative brief, named character reference sheets, and a location reference into a consistent sequence of generated photographs. It uses OpenAI to create a structured scene outline and detailed prompts, then generates each image with either OpenAI Images or xAI Grok Imagine.
+Image Series is a command-line tool for turning a creative brief, named character reference sheets, and a location reference into a consistent sequence of generated photographs. It uses OpenAI to create a structured scene outline and detailed prompts, then generates each image with OpenAI Images, xAI Grok Imagine, or BytePlus ModelArk.
 
 The workflow is:
 
@@ -21,7 +21,7 @@ Install dependencies from the project root:
 npm install
 ```
 
-Copy `.env.example` to `.env` and set `OPENAI_API_KEY`. The `.env` file is loaded from the project root. To generate images with Grok, also set `IMAGE_API=grok` and `GROK_API_KEY`.
+Create `.env` in the project root and set `OPENAI_API_KEY`. The `.env` file is loaded from the project root. For Grok, set `IMAGE_API=grok` and `GROK_API_KEY`. For BytePlus, set `IMAGE_API=byteplus` and `BYTEPLUS_API_KEY`.
 
 ## Prepare a series
 
@@ -111,8 +111,12 @@ All settings are optional unless noted. Defaults are defined in `src/config.js`.
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `OPENAI_API_KEY` | required | OpenAI key for planning; also used for image generation when `IMAGE_API=openai`. |
-| `IMAGE_API` | `openai` | Image provider: `openai` or `grok`. |
+| `IMAGE_API` | `openai` | Image provider: `openai`, `grok`, or `byteplus`. |
 | `GROK_API_KEY` | unset | Required when `IMAGE_API=grok`. |
+| `BYTEPLUS_API_KEY` | unset | Required when `IMAGE_API=byteplus` or `MODERATION_FALLBACK=byteplus`. |
+| `BYTEPLUS_ENDPOINT` | `https://ark.ap-southeast.bytepluses.com/api/v3/images/generations` | ModelArk image generation endpoint. |
+| `BYTEPLUS_IMAGE_MODEL` | `dola-seedream-5-0-pro-260628` | BytePlus ModelArk image model or endpoint ID. |
+| `MODERATION_FALLBACK` | unset | Optional alternate image provider (`openai`, `grok`, or `byteplus`) used after the primary provider exhausts moderation retries. Must differ from `IMAGE_API`. |
 | `OPENAI_PLANNER_MODEL` | `gpt-6.1-terra` | Model used to create the outline and prompts. |
 | `OPENAI_IMAGE_MODEL` | `gpt-image-2.6-sunburst` | OpenAI image model. |
 | `IMAGE_QUALITY` | `high` | OpenAI image quality. |

@@ -164,6 +164,15 @@ async function main() {
     if (CONFIG.imageApi === "grok" && !CONFIG.grokApiKey) {
         throw new Error("GROK_API_KEY is missing (required by IMAGE_API=grok).");
     }
+    if (CONFIG.imageApi === "byteplus" && !CONFIG.byteplusApiKey) {
+        throw new Error("BYTEPLUS_API_KEY is missing (required by IMAGE_API=byteplus).");
+    }
+    if (CONFIG.moderationFallback === "grok" && !CONFIG.grokApiKey) {
+        throw new Error("GROK_API_KEY is missing (required by MODERATION_FALLBACK=grok).");
+    }
+    if (CONFIG.moderationFallback === "byteplus" && !CONFIG.byteplusApiKey) {
+        throw new Error("BYTEPLUS_API_KEY is missing (required by MODERATION_FALLBACK=byteplus).");
+    }
 
     if (rerenderNumbers !== null) {
         for (const imageNumber of rerenderNumbers) {

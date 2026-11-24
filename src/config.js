@@ -23,10 +23,25 @@ function getNumber(name, defaultValue) {
 
 const imageApi = (process.env.IMAGE_API || "openai").trim().toLowerCase();
 
-if (!["openai", "grok"].includes(imageApi)) {
+if (!["openai", "grok", "byteplus"].includes(imageApi)) {
     throw new Error(
-        `Invalid IMAGE_API: ${imageApi}. Supported values: openai, grok.`
+        `Invalid IMAGE_API: ${imageApi}. Supported values: openai, grok, byteplus.`
     );
+}
+
+const moderationFallback = (process.env.MODERATION_FALLBACK || "")
+    .trim().toLowerCase();
+if (
+    moderationFallback &&
+    !["openai", "grok", "byteplus"].includes(moderationFallback)
+) {
+    throw new Error(
+        `Invalid MODERATION_FALLBACK: ${moderationFallback}. ` +
+        "Supported values: openai, grok, byteplus."
+    );
+}
+if (moderationFallback && moderationFallback === imageApi) {
+    throw new Error("MODERATION_FALLBACK must differ from IMAGE_API.");
 }
 
 const maxReferenceImages = getNumber("MAX_REFERENCE_IMAGES", 5);
@@ -83,11 +98,19 @@ export const CONFIG = {
 
     // Image provider selection and Grok settings.
     imageApi,
+    moderationFallback,
     grokApiKey: process.env.GROK_API_KEY,
     grokImageModel:
         process.env.GROK_IMAGE_MODEL || "grok-imagine-image-2.0",
     grokImageResolution,
     grokImageQuality,
+
+    // BytePlus ModelArk image settings.
+    byteplusApiKey: process.env.BYTEPLUS_API_KEY,
+    byteplusEndpoint: process.env.BYTEPLUS_ENDPOINT ||
+        "https://ark.ap-southeast.bytepluses.com/api/v3/images/generations",
+    byteplusImageModel:
+        process.env.BYTEPLUS_IMAGE_MODEL || "dola-seedream-5-0-pro-260628",
 
     imageQuality:
         process.env.IMAGE_QUALITY || "high",
