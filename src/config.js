@@ -29,6 +29,37 @@ if (!["openai", "grok", "byteplus"].includes(imageApi)) {
     );
 }
 
+const plannerApi = (process.env.PLANNER_API || "openai").trim().toLowerCase();
+if (!["openai", "grok"].includes(plannerApi)) {
+    throw new Error(
+        `Invalid PLANNER_API: ${plannerApi}. Supported values: openai, grok.`
+    );
+}
+
+const openaiPlannerEffort = (process.env.OPENAI_PLANNER_EFFORT || "")
+    .trim().toLowerCase();
+if (
+    openaiPlannerEffort &&
+    !["none", "minimal", "low", "medium", "high", "xhigh", "max"].includes(openaiPlannerEffort)
+) {
+    throw new Error(
+        `Invalid OPENAI_PLANNER_EFFORT: ${openaiPlannerEffort}. ` +
+        "Supported values depend on the selected model; common values are none, minimal, low, medium, high, xhigh, max."
+    );
+}
+
+const grokPlannerEffort = (process.env.GROK_PLANNER_EFFORT || "medium")
+    .trim().toLowerCase();
+if (
+    grokPlannerEffort &&
+    !["low", "medium", "high", "xhigh"].includes(grokPlannerEffort)
+) {
+    throw new Error(
+        `Invalid GROK_PLANNER_EFFORT: ${grokPlannerEffort}. ` +
+        "Supported values for the default Grok planner model: low, medium, high, xhigh."
+    );
+}
+
 const moderationFallback = (process.env.MODERATION_FALLBACK || "")
     .trim().toLowerCase();
 if (
@@ -75,6 +106,8 @@ if (
     );
 }
 
+const openaiImageQuality = process.env.OPENAI_IMAGE_QUALITY || "high";
+
 const grokImageQuality =
     (process.env.GROK_IMAGE_QUALITY || "auto").trim().toLowerCase();
 
@@ -85,12 +118,28 @@ if (!["low", "medium", "auto"].includes(grokImageQuality)) {
     );
 }
 
+const byteplusImageResolution =
+    (process.env.BYTEPLUS_IMAGE_RESOLUTION || "2k").trim().toLowerCase();
+if (!["1k", "1.5k", "2k"].includes(byteplusImageResolution)) {
+    throw new Error(
+        `Invalid BYTEPLUS_IMAGE_RESOLUTION: ${byteplusImageResolution}. ` +
+        "Supported values: 1k, 1.5k, 2k."
+    );
+}
+
 export const CONFIG = {
-    // OpenAI remains the provider for planning, regardless of IMAGE_API.
+    // OpenAI credentials are shared by OpenAI planning and image generation.
     apiKey: process.env.OPENAI_API_KEY,
 
+    plannerApi,
     plannerModel:
         process.env.OPENAI_PLANNER_MODEL || "gpt-6.1-terra",
+    openaiPlannerEffort,
+    grokPlannerModel:
+        process.env.GROK_PLANNER_MODEL || "grok-4.7",
+    grokPlannerEffort,
+    grokApiBaseUrl:
+        process.env.GROK_API_BASE_URL || "https://api.x.ai/v1",
 
     // OpenAI image settings.
     imageModel:
@@ -111,9 +160,9 @@ export const CONFIG = {
         "https://ark.ap-southeast.bytepluses.com/api/v3/images/generations",
     byteplusImageModel:
         process.env.BYTEPLUS_IMAGE_MODEL || "dola-seedream-5-0-pro-260628",
+    byteplusImageResolution: byteplusImageResolution.toUpperCase(),
 
-    imageQuality:
-        process.env.IMAGE_QUALITY || "high",
+    openaiImageQuality,
 
     // OpenAI JPEG/WebP encoding compression (0-100; 100 is the default).
     openaiOutputCompression,

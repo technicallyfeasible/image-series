@@ -17,6 +17,13 @@ function imageDataUrl(filename) {
     return `data:${mimeType};base64,${fs.readFileSync(filename).toString("base64")}`;
 }
 
+function outputAspectRatio(orientation) {
+    const [width, height] = CONFIG.aspectRatio.split(":").map(Number);
+    return orientation === "portrait"
+        ? `${Math.min(width, height)}:${Math.max(width, height)}`
+        : `${Math.max(width, height)}:${Math.min(width, height)}`;
+}
+
 function createApiError(status, payload) {
     const message = payload?.error?.message || payload?.message ||
         `BytePlus ModelArk image API request failed with HTTP ${status}.`;
@@ -28,14 +35,14 @@ function createApiError(status, payload) {
     return error;
 }
 
-export async function generateImage(_client, { prompt, imageFiles, width, height }) {
+export async function generateImage(_client, { prompt, imageFiles, orientation }) {
     if (!CONFIG.byteplusApiKey) throw new Error("BYTEPLUS_API_KEY is missing.");
     const images = imageFiles.map(imageDataUrl);
     const payload = {
         model: CONFIG.byteplusImageModel,
-        prompt,
+        prompt: `${prompt}\n\nOutput orientation: ${orientation}, ${outputAspectRatio(orientation)} aspect ratio.`,
         image: images,
-        size: `${width}x${height}`,
+        size: CONFIG.byteplusImageResolution,
         watermark: false,
         response_format: "b64_json",
         output_format: CONFIG.imageFormat.toLowerCase() === "png" ? "png" : "jpeg"

@@ -3,6 +3,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { CONFIG } from "./config.js";
+import * as openaiApi from "./openai.js";
+import * as grokApi from "./grok.js";
 import {
     readText,
     readImageDataUrl,
@@ -112,18 +114,13 @@ const BATCH_SCHEMA = {
 };
 
 async function createStructuredResponse(client, input, schema, schemaName) {
-    const response = await client.responses.create({
-        model: CONFIG.plannerModel,
+    const plannerApi = CONFIG.plannerApi === "grok" ? grokApi : openaiApi;
+    const response = await plannerApi.createPlannerResponse(
+        client,
         input,
-        text: {
-            format: {
-                type: "json_schema",
-                name: schemaName,
-                strict: true,
-                schema
-            }
-        }
-    });
+        schema,
+        schemaName
+    );
 
     if (!response.output_text) {
         throw new Error(`The planner returned no output for ${schemaName}.`);
@@ -397,8 +394,6 @@ export async function createSeriesPlan(
 
     const brief = readText(briefFile);
     const location = readImageDataUrl(locationFile);
-
-
     const outlinePath = path.join(seriesDir, CONFIG.outlineFile);
     const planPath = path.join(seriesDir, CONFIG.planFile);
 

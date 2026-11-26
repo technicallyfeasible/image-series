@@ -4,6 +4,24 @@ import { toFile } from "openai";
 
 import { CONFIG } from "./config.js";
 
+export async function createPlannerResponse(client, input, schema, schemaName) {
+    return client.responses.create({
+        model: CONFIG.plannerModel,
+        input,
+        ...(CONFIG.openaiPlannerEffort && {
+            reasoning: { effort: CONFIG.openaiPlannerEffort }
+        }),
+        text: {
+            format: {
+                type: "json_schema",
+                name: schemaName,
+                strict: true,
+                schema
+            }
+        }
+    });
+}
+
 // OpenAI's Images API uses multipart uploads. Assign MIME types explicitly
 // so local image files are not sent as application/octet-stream.
 async function loadImage(filename) {
@@ -46,7 +64,7 @@ export async function generateImage(client, {
         image: images,
         prompt,
         size: `${width}x${height}`,
-        quality: CONFIG.imageQuality,
+        quality: CONFIG.openaiImageQuality,
         output_format: CONFIG.imageFormat,
         ...(["jpeg", "jpg", "webp"].includes(
             CONFIG.imageFormat.toLowerCase()

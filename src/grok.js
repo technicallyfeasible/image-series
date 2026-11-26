@@ -3,6 +3,89 @@ import path from "node:path";
 
 import { CONFIG } from "./config.js";
 
+function validatePlannerImages(input) {
+    for (const message of input) {
+        for (const item of message.content || []) {
+            if (
+                item.type === "input_image" &&
+                item.image_url?.startsWith("data:image/webp;")
+            ) {
+                throw new Error(
+                    "Grok planner reference images must be JPEG or PNG; convert WebP reference sheets before planning."
+                );
+            }
+        }
+    }
+}
+
+export async function createPlannerResponse(client, input, schema, schemaName) {
+    validatePlannerImages(input);
+
+    const stream = await client.responses.create({
+        model: CONFIG.grokPlannerModel,
+        input,
+        store: false,
+        stream: true,
+        ...(CONFIG.grokPlannerEffort && {
+            reasoning: { effort: CONFIG.grokPlannerEffort }
+        }),
+        text: {
+            format: {
+                type: "json_schema",
+                name: schemaName,
+                strict: true,
+                schema
+            }
+        }
+    });
+
+    let completedResponse = null;
+    let streamedOutputText = "";
+    for await (const event of stream) {
+        if (event.type === "response.output_text.delta") {
+            streamedOutputText += event.delta || "";
+        } else if (event.type === "response.completed") {
+            completedResponse = event.response;
+        } else if (event.type === "response.incomplete") {
+            throw new Error(
+                `Grok planner response was incomplete: ${JSON.stringify(event.response?.incomplete_details || {})}`
+            );
+        } else if (event.type === "response.failed") {
+            throw new Error(
+                `Grok planner response failed: ${event.response?.error?.message || JSON.stringify(event.response?.error || {})}`
+            );
+        }
+    }
+
+    if (!completedResponse) {
+        throw new Error("Grok planner stream ended without a completed response.");
+    }
+
+    const outputText = completedResponse.output_text ||
+        completedResponse.output?.flatMap(item =>
+            item.type === "message"
+                ? item.content
+                    ?.filter(content => content.type === "output_text")
+                    .map(content => content.text)
+                : []
+        ).join("") ||
+        streamedOutputText;
+
+    if (typeof outputText !== "string" || !outputText.trim()) {
+        const outputTypes = (completedResponse.output || [])
+            .map(item => item.type)
+            .join(", ") || "none";
+        throw new Error(
+            `Grok planner completed without text output (status: ${completedResponse.status || "unknown"}; output items: ${outputTypes}).`
+        );
+    }
+
+    return {
+        ...completedResponse,
+        output_text: outputText
+    };
+}
+
 const MIME_TYPES = {
     ".png": "image/png",
     ".jpg": "image/jpeg",

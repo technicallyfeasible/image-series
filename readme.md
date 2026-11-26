@@ -1,6 +1,6 @@
 # Image Series
 
-Image Series is a command-line tool for turning a creative brief, named character reference sheets, and a location reference into a consistent sequence of generated photographs. It uses OpenAI to create a structured scene outline and detailed prompts, then generates each image with OpenAI Images, xAI Grok Imagine, or BytePlus ModelArk.
+Image Series is a command-line tool for turning a creative brief, named character reference sheets, and a location reference into a consistent sequence of generated photographs. It uses OpenAI or Grok to create a structured scene outline and detailed prompts, then generates each image with OpenAI Images, xAI Grok Imagine, or BytePlus ModelArk.
 
 The workflow is:
 
@@ -12,8 +12,8 @@ The workflow is:
 ## Requirements
 
 - Node.js with npm
-- An OpenAI API key for planning (required for every run)
-- An image API key for the selected image provider: OpenAI (same OpenAI key) or Grok
+- A planner API key for the selected planner: OpenAI or Grok
+- An image API key for the selected image provider: OpenAI, Grok, or BytePlus ModelArk
 
 Install dependencies from the project root:
 
@@ -21,7 +21,7 @@ Install dependencies from the project root:
 npm install
 ```
 
-Create `.env` in the project root and set `OPENAI_API_KEY`. The `.env` file is loaded from the project root. For Grok, set `IMAGE_API=grok` and `GROK_API_KEY`. For BytePlus, set `IMAGE_API=byteplus` and `BYTEPLUS_API_KEY`.
+Create `.env` in the project root and set the API key for the selected planner and image provider. The `.env` file is loaded from the project root. For Grok planning, set `PLANNER_API=grok` and `GROK_API_KEY`; for Grok image generation, set `IMAGE_API=grok` and `GROK_API_KEY`. The same Grok key can be used for both. OpenAI planning and/or image generation use `OPENAI_API_KEY`. For BytePlus image generation, set `IMAGE_API=byteplus` and `BYTEPLUS_API_KEY`.
 
 ## Prepare a series
 
@@ -59,6 +59,8 @@ Example `my-series/series.json`:
 ```
 
 `briefFile`, `locationSheet`, and a non-empty `characters` array are required. Each character needs a unique `name`, a `characterSheet` path, and a concise `description`. Reference images may be PNG, JPG/JPEG, or WebP. `usePreviousImage` is optional and defaults to `false`; when enabled, the previous available image is added as a continuity reference during generation and rerenders. Each outline scene records a `subjects` array of configured character names visible in that photograph.
+
+When `PLANNER_API=grok`, the character and location reference sheets must be PNG or JPG/JPEG; Grok's image-understanding API does not accept WebP input.
 
 ## Commands
 
@@ -110,16 +112,22 @@ All settings are optional unless noted. Defaults are defined in `src/config.js`.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `OPENAI_API_KEY` | required | OpenAI key for planning; also used for image generation when `IMAGE_API=openai`. |
+| `OPENAI_API_KEY` | unset | Required when `PLANNER_API=openai`, or when `IMAGE_API=openai` / `MODERATION_FALLBACK=openai`. |
+| `PLANNER_API` | `openai` | Planner provider: `openai` or `grok`. |
 | `IMAGE_API` | `openai` | Image provider: `openai`, `grok`, or `byteplus`. |
-| `GROK_API_KEY` | unset | Required when `IMAGE_API=grok`. |
+| `GROK_API_KEY` | unset | Required when `PLANNER_API=grok`, `IMAGE_API=grok`, or `MODERATION_FALLBACK=grok`. |
+| `GROK_API_BASE_URL` | `https://api.x.ai/v1` | Grok API base URL, used by the planner. |
+| `OPENAI_PLANNER_MODEL` | `gpt-6.1-terra` | OpenAI model used to create the outline and prompts. |
+| `OPENAI_PLANNER_EFFORT` | Provider default | Optional OpenAI reasoning effort. Supported values depend on the selected model (for example, `low`, `medium`, `high`, `xhigh`, or `max`). |
+| `GROK_PLANNER_MODEL` | `grok-4.7` | Grok model used to create the outline and prompts. |
+| `GROK_PLANNER_EFFORT` | `medium` | Grok reasoning effort: `low`, `medium`, `high`, or `xhigh` for the default model. |
 | `BYTEPLUS_API_KEY` | unset | Required when `IMAGE_API=byteplus` or `MODERATION_FALLBACK=byteplus`. |
 | `BYTEPLUS_ENDPOINT` | `https://ark.ap-southeast.bytepluses.com/api/v3/images/generations` | ModelArk image generation endpoint. |
 | `BYTEPLUS_IMAGE_MODEL` | `dola-seedream-5-0-pro-260628` | BytePlus ModelArk image model or endpoint ID. |
+| `BYTEPLUS_IMAGE_RESOLUTION` | `2K` | BytePlus image resolution: `1K`, `1.5K`, or `2K`. |
 | `MODERATION_FALLBACK` | unset | Optional alternate image provider (`openai`, `grok`, or `byteplus`) used after the primary provider exhausts moderation retries. Must differ from `IMAGE_API`. |
-| `OPENAI_PLANNER_MODEL` | `gpt-6.1-terra` | Model used to create the outline and prompts. |
 | `OPENAI_IMAGE_MODEL` | `gpt-image-2.6-sunburst` | OpenAI image model. |
-| `IMAGE_QUALITY` | `high` | OpenAI image quality. |
+| `OPENAI_IMAGE_QUALITY` | `high` | OpenAI image quality. |
 | `IMAGE_FORMAT` | `jpeg` | Requested output format: `jpeg`, `jpg`, `png`, or `webp`. Actual file extensions follow the returned image format. |
 | `OPENAI_OUTPUT_COMPRESSION` | `100` | OpenAI JPEG/WebP compression, integer from 0 to 100. |
 | `GROK_IMAGE_MODEL` | `grok-imagine-image-2.0` | Grok image model. |

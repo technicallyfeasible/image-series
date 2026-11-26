@@ -10,12 +10,6 @@ import {
 } from "./generator.js";
 
 async function main() {
-    // OpenAI is still required for the planner, even when Grok is selected
-    // as the image provider.
-    if (!CONFIG.apiKey) {
-        throw new Error("OPENAI_API_KEY is missing (required for planning).");
-    }
-
     const configArgument = process.argv[2];
 
     if (!configArgument || configArgument.startsWith("--")) {
@@ -128,13 +122,8 @@ async function main() {
         throw new Error("--use-existing-plan is implicit with --rerender.");
     }
 
+    console.log(`Planner API provider: ${CONFIG.plannerApi}`);
     console.log(`Image API provider: ${CONFIG.imageApi}`);
-
-    // This OpenAI client is used by the planner. The image provider adapter
-    // uses it only when IMAGE_API=openai.
-    const client = new OpenAI({
-        apiKey: CONFIG.apiKey
-    });
 
     const planPath = path.join(seriesDir, CONFIG.planFile);
     let plan;
@@ -148,8 +137,23 @@ async function main() {
         plan = JSON.parse(fs.readFileSync(planPath, "utf8"));
         console.log("Using existing photographic plan.");
     } else {
+        if (CONFIG.plannerApi === "grok" && !CONFIG.grokApiKey) {
+            throw new Error("GROK_API_KEY is missing (required by PLANNER_API=grok).");
+        }
+        if (CONFIG.plannerApi === "openai" && !CONFIG.apiKey) {
+            throw new Error("OPENAI_API_KEY is missing (required by PLANNER_API=openai).");
+        }
+
+        const plannerClient = CONFIG.plannerApi === "grok"
+            ? new OpenAI({
+                apiKey: CONFIG.grokApiKey,
+                baseURL: CONFIG.grokApiBaseUrl,
+                timeout: 900_000
+            })
+            : new OpenAI({ apiKey: CONFIG.apiKey });
+
         plan = await createSeriesPlan(
-            client,
+            plannerClient,
             seriesDir,
             seriesConfig
         );
@@ -167,6 +171,12 @@ async function main() {
     if (CONFIG.imageApi === "byteplus" && !CONFIG.byteplusApiKey) {
         throw new Error("BYTEPLUS_API_KEY is missing (required by IMAGE_API=byteplus).");
     }
+    if (
+        (CONFIG.imageApi === "openai" || CONFIG.moderationFallback === "openai") &&
+        !CONFIG.apiKey
+    ) {
+        throw new Error("OPENAI_API_KEY is missing (required by the OpenAI image provider or moderation fallback).");
+    }
     if (CONFIG.moderationFallback === "grok" && !CONFIG.grokApiKey) {
         throw new Error("GROK_API_KEY is missing (required by MODERATION_FALLBACK=grok).");
     }
@@ -174,10 +184,14 @@ async function main() {
         throw new Error("BYTEPLUS_API_KEY is missing (required by MODERATION_FALLBACK=byteplus).");
     }
 
+    const imageClient = CONFIG.imageApi === "openai" || CONFIG.moderationFallback === "openai"
+        ? new OpenAI({ apiKey: CONFIG.apiKey })
+        : null;
+
     if (rerenderNumbers !== null) {
         for (const imageNumber of rerenderNumbers) {
             await rerenderSingleImage(
-                client,
+                imageClient,
                 seriesDir,
                 plan,
                 seriesConfig,
@@ -190,7 +204,7 @@ async function main() {
     }
 
     await generateSeries(
-        client,
+        imageClient,
         seriesDir,
         plan,
         seriesConfig,

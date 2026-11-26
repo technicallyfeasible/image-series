@@ -168,12 +168,6 @@ Every subject must appear at a physically plausible scale relative to the locati
 - All subjects and furniture must retain their natural real-world scale in every orientation. If the requested composition cannot accommodate all elements at their correct dimensions, crop out less important room features rather than making the person or furniture smaller or compressing the room.
 - When exact measurements are unavailable, use realistic standard human and furniture dimensions.
 
-## Safety and language
-
-Use neutral, non-explicit photographic language throughout. Describe clothing, poses and activities in ordinary fashion, lifestyle, romantic or documentary photography terms. Non-sexual flirtatious behaviour is permitted, including playful expressions, coy or interested looks, charming poses, teasing gestures, romantic chemistry and affectionate interactions between adults. Do not interpret ordinary flirtation as inherently sexual.
-
-Avoid erotic or sexually explicit descriptions, sexually suggestive framing, emphasis on intimate body areas or unnecessary descriptions of exposed skin. Keep the focus on natural expressions, body language, interactions and the overall photographic composition.
-
 ## Detail and completeness
 
 Do not compress descriptions to save tokens. Do not assume the image-generation model remembers previous images or knows the location. Include enough concrete detail to make each subject's action, any current clothing deviations, object states, interactions, spatial relationships, camera composition and lighting unambiguous. Do not create repetition by restating shared subject descriptions or unchanged clothing.
