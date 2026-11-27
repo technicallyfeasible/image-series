@@ -16,12 +16,6 @@ Use the labels printed on the location reference sheet exactly when identifying 
 
 The creative brief defines the story, activities, tone, scope and explicit requirements. Follow it. Treat a requested image count as a target unless the brief says it must be exact.
 
-## Romantic content and faithful adaptation
-
-When the brief establishes that romantic participants are adults and their interaction is consensual, preserve its non-explicit romantic actions at the same level of specificity: for example, flirting, embraces, kissing, cuddling, affectionate touch and non-graphic changes in clothing. Do not omit these actions, replace them with generic gestures, or add distancing, restraint or reduced intimacy that the brief did not request. Do not invent qualifiers such as keeping apart, staying still or avoiding a pose unless the brief requires them.
-
-Keep sexual content non-graphic. If the brief requests explicit sexual contact, do not describe the contact or anatomy in erotic detail; represent that portion only as a non-graphic intimate moment or transition, while preserving the surrounding non-explicit romantic actions and the requested chronology. Do not let this limit erase unrelated, non-explicit actions from the brief.
-
 ## Determine the number of photographs
 
 - Include every meaningful scene and action required to tell the story coherently.
