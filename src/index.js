@@ -6,16 +6,93 @@ import { CONFIG } from "./config.js";
 import { createSeriesPlan } from "./planner.js";
 import {
     generateSeries,
-    rerenderSingleImage
+    rerenderSingleImage,
+    editImageWithProvider,
+    editAllImagesInFolder
 } from "./generator.js";
 
+function parseEditOptions(args) {
+    const options = {};
+    for (let index = 0; index < args.length; index++) {
+        const argument = args[index];
+        let name;
+        let value;
+
+        if (argument.startsWith("--api=")) {
+            name = "api";
+            value = argument.slice("--api=".length);
+        } else if (["--edit", "--edit-all", "--api", "--prompt"].includes(argument)) {
+            name = argument.slice(2);
+            value = args[++index];
+            if (!value || value.startsWith("--")) {
+                throw new Error(`${argument} requires a value.`);
+            }
+        } else {
+            throw new Error(`Unknown option for --edit mode: ${argument}`);
+        }
+
+        if (options[name] !== undefined) {
+            throw new Error(`Duplicate option: --${name}.`);
+        }
+        options[name] = value;
+    }
+
+    if (options.edit && options["edit-all"]) {
+        throw new Error("Use either --edit or --edit-all, not both.");
+    }
+    if (!options.edit && !options["edit-all"]) {
+        throw new Error("Usage: node src/index.js --edit <image> | --edit-all <folder> --api=<openai|grok|byteplus> --prompt <text>");
+    }
+    if (!options.api) throw new Error("--edit and --edit-all require --api=openai, --api=grok, or --api=byteplus.");
+    if (!["openai", "grok", "byteplus"].includes(options.api.toLowerCase())) {
+        throw new Error(`Invalid --api value: ${options.api}. Supported values: openai, grok, byteplus.`);
+    }
+    if (!options.prompt?.trim()) throw new Error("--edit and --edit-all require a non-empty --prompt.");
+
+    return {
+        imageFile: options.edit,
+        imageFolder: options["edit-all"],
+        provider: options.api.toLowerCase(),
+        prompt: options.prompt
+    };
+}
+
+async function runEditMode(args) {
+    const { imageFile, imageFolder, provider, prompt } = parseEditOptions(args);
+    if (provider === "openai" && !CONFIG.apiKey) {
+        throw new Error("OPENAI_API_KEY is missing (required by --api=openai).");
+    }
+    if (provider === "grok" && !CONFIG.grokApiKey) {
+        throw new Error("GROK_API_KEY is missing (required by --api=grok).");
+    }
+    if (provider === "byteplus" && !CONFIG.byteplusApiKey) {
+        throw new Error("BYTEPLUS_API_KEY is missing (required by --api=byteplus).");
+    }
+
+    const imageClient = provider === "openai"
+        ? new OpenAI({ apiKey: CONFIG.apiKey })
+        : null;
+    if (imageFolder) {
+        await editAllImagesInFolder(imageClient, imageFolder, prompt, provider);
+    } else {
+        await editImageWithProvider(imageClient, imageFile, prompt, provider);
+    }
+}
+
 async function main() {
+    if (process.argv[2] === "--edit" || process.argv[2] === "--edit-all") {
+        await runEditMode(process.argv.slice(2));
+        return;
+    }
+
     const configArgument = process.argv[2];
 
     if (!configArgument || configArgument.startsWith("--")) {
         throw new Error(
             "Usage: node src/index.js <series.json> " +
-            "[--plan-only] [--use-existing-plan] [--rerender N] [--reference IMAGE]"
+            "[--plan-only] [--use-existing-plan] [--rerender N] [--reference IMAGE]\n" +
+            "       node src/index.js --edit <image> --api=<openai|grok|byteplus> --prompt <text>\n" +
+            "       node src/index.js --edit-all <folder> --api=<openai|grok|byteplus> --prompt <text>"
         );
     }
 
@@ -137,20 +214,24 @@ async function main() {
         plan = JSON.parse(fs.readFileSync(planPath, "utf8"));
         console.log("Using existing photographic plan.");
     } else {
-        if (CONFIG.plannerApi === "grok" && !CONFIG.grokApiKey) {
-            throw new Error("GROK_API_KEY is missing (required by PLANNER_API=grok).");
-        }
-        if (CONFIG.plannerApi === "openai" && !CONFIG.apiKey) {
-            throw new Error("OPENAI_API_KEY is missing (required by PLANNER_API=openai).");
-        }
+        const plannerClient = fs.existsSync(planPath)
+            ? null
+            : (() => {
+                if (CONFIG.plannerApi === "grok" && !CONFIG.grokApiKey) {
+                    throw new Error("GROK_API_KEY is missing (required by PLANNER_API=grok).");
+                }
+                if (CONFIG.plannerApi === "openai" && !CONFIG.apiKey) {
+                    throw new Error("OPENAI_API_KEY is missing (required by PLANNER_API=openai).");
+                }
 
-        const plannerClient = CONFIG.plannerApi === "grok"
-            ? new OpenAI({
-                apiKey: CONFIG.grokApiKey,
-                baseURL: CONFIG.grokApiBaseUrl,
-                timeout: 900_000
-            })
-            : new OpenAI({ apiKey: CONFIG.apiKey });
+                return CONFIG.plannerApi === "grok"
+                    ? new OpenAI({
+                        apiKey: CONFIG.grokApiKey,
+                        baseURL: CONFIG.grokApiBaseUrl,
+                        timeout: 900_000
+                    })
+                    : new OpenAI({ apiKey: CONFIG.apiKey });
+            })();
 
         plan = await createSeriesPlan(
             plannerClient,

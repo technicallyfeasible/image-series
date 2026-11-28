@@ -14,7 +14,9 @@ import {
     detectImageFormat,
     filenameForActualFormat,
     getImageDimensions,
-    validateDimensions
+    validateDimensions,
+    getImageOrientation,
+    nextImageVariantFilename
 } from "./utils.js";
 
 const imageApis = {
@@ -22,6 +24,85 @@ const imageApis = {
     grok: grokImageApi,
     byteplus: byteplusImageApi
 };
+
+export async function editImageWithProvider(client, inputFile, prompt, provider) {
+    const resolvedInput = path.resolve(inputFile);
+    if (!fs.existsSync(resolvedInput) || !fs.statSync(resolvedInput).isFile()) {
+        throw new Error(`Input image not found: ${resolvedInput}`);
+    }
+    if (!/[.]((png)|(jpe?g)|(webp))$/i.test(resolvedInput)) {
+        throw new Error("--edit must point to a PNG, JPG/JPEG, or WebP image.");
+    }
+
+    const orientation = getImageOrientation(resolvedInput);
+    const dimensions = provider === "openai"
+        ? getImageDimensions(orientation, CONFIG.imageLongEdge, CONFIG.aspectRatio)
+        : {};
+    if (provider === "openai") {
+        validateDimensions(dimensions.width, dimensions.height);
+    }
+
+    const settings = provider === "grok"
+        ? `${orientation}, ${CONFIG.grokImageResolution}, quality=${CONFIG.grokImageQuality}`
+        : provider === "byteplus"
+            ? `${orientation}, ${CONFIG.byteplusImageResolution}`
+            : `${dimensions.width}x${dimensions.height}, ${orientation}`;
+    console.log(`Editing ${path.basename(resolvedInput)} (${settings}, ${provider})...`);
+
+    const imageResult = await imageApis[provider].generateImage(client, {
+        prompt,
+        imageFiles: [resolvedInput],
+        ...dimensions,
+        orientation
+    });
+    if (!Buffer.isBuffer(imageResult?.buffer)) {
+        throw new Error(`No image returned for edit: ${resolvedInput}`);
+    }
+
+    const outputBase = nextImageVariantFilename(resolvedInput, CONFIG.imageFormat);
+    const actualFormat = detectImageFormat(imageResult.buffer, imageResult.mimeType);
+    const outputFile = filenameForActualFormat(outputBase, actualFormat, false);
+    fs.writeFileSync(outputFile, imageResult.buffer);
+    console.log(`Saved ${outputFile} (${actualFormat.toUpperCase()})`);
+    return outputFile;
+}
+
+export async function editAllImagesInFolder(client, folder, prompt, provider) {
+    const resolvedFolder = path.resolve(folder);
+    if (!fs.existsSync(resolvedFolder) || !fs.statSync(resolvedFolder).isDirectory()) {
+        throw new Error(`Image folder not found: ${resolvedFolder}`);
+    }
+
+    // Snapshot and sort the input set before writing variants, so generated
+    // outputs are never picked up again during this batch.
+    const inputFiles = fs.readdirSync(resolvedFolder, { withFileTypes: true })
+        .filter(entry => entry.isFile() && /[.]((png)|(jpe?g)|(webp))$/i.test(entry.name))
+        .map(entry => path.join(resolvedFolder, entry.name))
+        .sort((a, b) => a.localeCompare(b));
+
+    if (inputFiles.length === 0) {
+        throw new Error(`No supported PNG, JPG/JPEG, or WebP images found in: ${resolvedFolder}`);
+    }
+
+    console.log(`Editing ${inputFiles.length} image(s) in ${resolvedFolder} with ${provider}...`);
+    const failures = [];
+
+    for (const [index, inputFile] of inputFiles.entries()) {
+        console.log(`\n[${index + 1}/${inputFiles.length}] ${path.basename(inputFile)}`);
+        try {
+            await editImageWithProvider(client, inputFile, prompt, provider);
+        } catch (error) {
+            failures.push({ inputFile, error });
+            console.error(`Failed ${path.basename(inputFile)}: ${error.message}`);
+        }
+    }
+
+    const succeeded = inputFiles.length - failures.length;
+    console.log(`\nBatch edit completed: ${succeeded} succeeded, ${failures.length} failed.`);
+    if (failures.length > 0) {
+        throw new Error(`Batch edit had ${failures.length} failure(s); see the per-image errors above.`);
+    }
+}
 
 function referenceImagesFor(image, seriesDir, seriesConfig, locationFile, previousImageFile) {
     const byName = new Map(seriesConfig.characters.map(character => [character.name.trim(), character.characterSheet]));

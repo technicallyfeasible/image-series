@@ -365,6 +365,12 @@ export async function createSeriesPlan(
 ) {
     console.log("\nPlanning photographic series...");
 
+    const planPath = path.join(seriesDir, CONFIG.planFile);
+    if (fs.existsSync(planPath)) {
+        console.log(`Using existing photographic plan: ${planPath}`);
+        return JSON.parse(fs.readFileSync(planPath, "utf8"));
+    }
+
     const outlinePrompt = readText(OUTLINE_PROMPT_FILE);
     const batchPrompt = readText(BATCH_PROMPT_FILE);
 
@@ -395,7 +401,6 @@ export async function createSeriesPlan(
     const brief = readText(briefFile);
     const location = readImageDataUrl(locationFile);
     const outlinePath = path.join(seriesDir, CONFIG.outlineFile);
-    const planPath = path.join(seriesDir, CONFIG.planFile);
 
     let outline;
 
@@ -423,10 +428,6 @@ export async function createSeriesPlan(
             `Created outline with ${outline.images.length} images.`
         );
         console.log(`Saved outline to ${outlinePath}`);
-    }
-
-    if (fs.existsSync(planPath)) {
-        fs.rmSync(planPath);
     }
 
     const finalImages = [];

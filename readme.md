@@ -70,7 +70,27 @@ Run commands from the project root. The only npm script is `generate`; the CLI a
 npm run generate -- ./my-series/series.json
 ```
 
-This creates or reuses the outline, builds a fresh prompt plan, then generates the images. Existing image files are skipped unless `OVERWRITE_IMAGES=true`.
+This reuses `series-prompts.json` when it already exists; otherwise it creates or reuses the outline, builds the prompt plan, then generates the images. Existing image files are skipped unless `OVERWRITE_IMAGES=true`.
+
+### Edit one image directly
+
+Call an image provider without loading a series configuration, characters, or location sheet:
+
+```sh
+npm run generate -- --edit ./photo.png --api=byteplus --prompt "Turn this into a warm film photograph"
+```
+
+`--edit` accepts a PNG, JPG/JPEG, or WebP image. `--api` is required and can be `openai`, `grok`, or `byteplus`; the selected provider uses its configured model and image resolution. `--prompt` is the edit instruction. The input image is the only reference image sent. The input's orientation determines portrait or landscape output, while the configured image aspect ratio is preserved.
+
+The result is saved beside the input with the next available numbered variant and the returned image format, for example `photo_2.jpeg`, then `photo_3.jpeg` on a later call. This mode does not read the positional series JSON or use the configured moderation fallback.
+
+To apply the same edit to every supported image directly inside a folder, use `--edit-all`:
+
+```sh
+npm run generate -- --edit-all ./photos --api=byteplus --prompt "Turn this into a warm film photograph"
+```
+
+`--edit-all` scans the folder's top level (not subfolders), processes PNG, JPG/JPEG, and WebP files in sorted order, and writes a numbered variant beside each input. Files present when the command starts form the input set; outputs created during the run are not processed again. If an image fails, the command reports it and continues with the remaining files, then exits with an error summary.
 
 ### Plan without generating images
 
@@ -78,7 +98,7 @@ This creates or reuses the outline, builds a fresh prompt plan, then generates t
 npm run generate -- ./my-series/series.json --plan-only
 ```
 
-Creates or reuses `series-outline.json`, builds `series-prompts.json`, and stops before image generation.
+Reuses `series-prompts.json` when it already exists; otherwise it creates or reuses `series-outline.json`, builds the prompt plan, and stops before image generation.
 
 ### Generate from an existing plan
 
@@ -149,4 +169,4 @@ Image generation attaches one character sheet per listed subject, then the locat
 - `series-prompts.json` - final prompt and scene metadata for each image.
 - `<series-folder> 001.jpeg`, `<series-folder> 002.jpeg`, etc. - generated images, using the actual returned format extension.
 
-Both JSON files are written beside the series configuration. The outline is reused on later planning runs, while the prompt plan is rebuilt unless `--use-existing-plan` or `--rerender` is specified. The prompt templates used by the planner are in `prompts/`.
+Both JSON files are written beside the series configuration. The outline and prompt plan are reused when present. The prompt templates used by the planner are in `prompts/`.
