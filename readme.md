@@ -1,10 +1,10 @@
 # Image Series
 
-Image Series is a command-line tool for turning a creative brief, named character reference sheets, and a location reference into a consistent sequence of generated photographs. It uses OpenAI or Grok to create a structured scene outline and detailed prompts, then generates each image with OpenAI Images, xAI Grok Imagine, or BytePlus ModelArk.
+Image Series is a command-line tool for turning a creative brief, named character reference sheets, and named location reference sheets into a consistent sequence of generated photographs. It uses OpenAI or Grok to create a structured scene outline and detailed prompts, then generates each image with OpenAI Images, xAI Grok Imagine, or BytePlus ModelArk.
 
 The workflow is:
 
-1. Read a brief, named character reference sheets, and a location reference sheet from a series folder.
+1. Read a brief, named character reference sheets, and named location reference sheets from a series folder.
 2. Create or reuse a chronological outline and save it as `series-outline.json`.
 3. Expand the outline into detailed image prompts, saved as `series-prompts.json`.
 4. Generate images sequentially into the same series folder. Optionally, each new image can use the previous generated image as a continuity reference.
@@ -33,7 +33,8 @@ my-series/
   brief.md
   character-a.png
   character-b.png
-  location.jpg
+  old-town.jpg
+  riverside.jpg
 ```
 
 Example `my-series/series.json`:
@@ -53,12 +54,23 @@ Example `my-series/series.json`:
       "description": "A tall adult with curly dark hair and round glasses."
     }
   ],
-  "locationSheet": "location.jpg",
+  "locations": [
+    {
+      "name": "Old Town",
+      "locationSheet": "old-town.jpg",
+      "description": "A narrow medieval square with a stone fountain."
+    },
+    {
+      "name": "Riverside",
+      "locationSheet": "riverside.jpg",
+      "description": "A wooden river dock beneath willow trees."
+    }
+  ],
   "usePreviousImage": true
 }
 ```
 
-`briefFile`, `locationSheet`, and a non-empty `characters` array are required. Each character needs a unique `name`, a `characterSheet` path, and a concise `description`. Reference images may be PNG, JPG/JPEG, or WebP. `usePreviousImage` is optional and defaults to `false`; when enabled, the previous available image is added as a continuity reference during generation and rerenders. Each outline scene records a `subjects` array of configured character names visible in that photograph.
+`briefFile`, a non-empty `characters` array, and a non-empty `locations` array are required. Each character needs a unique `name`, a `characterSheet` path, and a concise `description`. Each location needs a unique `name`, a `locationSheet` path, and a concise `description`. Every outline scene selects exactly one configured location, and generation attaches only that location's sheet. Reference images may be PNG, JPG/JPEG, or WebP. `usePreviousImage` is optional and defaults to `false`; when enabled, the previous available image is added as a continuity reference during generation and rerenders. Each outline scene records a `subjects` array of configured character names visible in that photograph.
 
 When `PLANNER_API=grok`, the character and location reference sheets must be PNG or JPG/JPEG; Grok's image-understanding API does not accept WebP input.
 
@@ -161,7 +173,7 @@ All settings are optional unless noted. Defaults are defined in `src/config.js`.
 
 For Grok, the requested aspect ratio must be supported by its image endpoint. See `.env.example` for a commented template of these settings.
 
-Image generation attaches one character sheet per listed subject, then the location sheet and optionally the previous image. The default five-image cap therefore allows up to four subjects without continuity, or three with continuity. Grok Imagine supports up to five source images per edit; the shared cap keeps requests within that stricter provider limit.
+Image generation attaches one character sheet per listed subject, the selected location sheet, and optionally the previous image. The default five-image cap therefore allows up to four subjects without continuity, or three with continuity. Grok Imagine supports up to five source images per edit; the shared cap keeps requests within that stricter provider limit.
 
 ## Files produced
 

@@ -104,18 +104,26 @@ export async function editAllImagesInFolder(client, folder, prompt, provider) {
     }
 }
 
-function referenceImagesFor(image, seriesDir, seriesConfig, locationFile, previousImageFile) {
+function referenceImagesFor(image, seriesDir, seriesConfig, previousImageFile) {
     const byName = new Map(seriesConfig.characters.map(character => [character.name.trim(), character.characterSheet]));
+    const locationsByName = new Map(seriesConfig.locations.map(location => [location.name.trim(), location.locationSheet]));
     const characterFiles = image.subjects.map(name => {
         if (!byName.has(name)) throw new Error(`Unknown subject "${name}" in image ${image.number}.`);
         return path.resolve(seriesDir, byName.get(name));
     });
+    const locationName = image.location || (seriesConfig.locations.length === 1
+        ? seriesConfig.locations[0].name.trim()
+        : null);
+    if (!locationName || !locationsByName.has(locationName)) {
+        throw new Error(`Unknown or missing location "${image.location}" in image ${image.number}.`);
+    }
+    const locationFile = path.resolve(seriesDir, locationsByName.get(locationName));
     const files = [...characterFiles, locationFile];
     if (previousImageFile) files.push(previousImageFile);
     if (files.length > CONFIG.maxReferenceImages) {
         throw new Error(`Image ${image.number} needs ${files.length} reference images, exceeding MAX_REFERENCE_IMAGES=${CONFIG.maxReferenceImages} (subjects: ${image.subjects.join(", ")}).`);
     }
-    return characterFiles;
+    return { characterFiles, locationName, locationFile };
 }
 
 export async function generateImage(
@@ -124,6 +132,7 @@ export async function generateImage(
     orientation,
     subjectNames,
     characterFiles,
+    locationName,
     locationFile,
     outputFile,
     previousImageFile = null,
@@ -167,10 +176,10 @@ export async function generateImage(
     const subjectReferenceMap = characterFiles.map((_filename, index) =>
         `${index + 1}. ${subjectNames[index]} character sheet`
     );
-    subjectReferenceMap.push(`${subjectReferenceMap.length + 1}. location reference sheet`);
+    subjectReferenceMap.push(`${subjectReferenceMap.length + 1}. ${locationName} location reference sheet`);
     let finalPrompt = prompt;
 
-    finalPrompt += `\n\nREFERENCE IMAGE ORDER\n${subjectReferenceMap.join("\n")}\nMatch each character sheet to the exact named subject in this scene. The location reference follows all character sheets.`;
+    finalPrompt += `\n\nREFERENCE IMAGE ORDER\n${subjectReferenceMap.join("\n")}\nMatch each character sheet to the exact named subject in this scene. The ${locationName} location reference follows all character sheets.`;
 
     if (previousImageFile) {
         if (!fs.existsSync(previousImageFile)) {
@@ -298,16 +307,11 @@ export async function generateSeries(
     resume = false,
     referenceImage = null
 ) {
-    const locationFile = path.resolve(
-        seriesDir,
-        seriesConfig.locationSheet
-    );
-
     const usePreviousImage = Boolean(referenceImage) ||
         seriesConfig.usePreviousImage === true;
 
     console.log(`Character sheets: ${seriesConfig.characters.map(character => character.name).join(", ")}`);
-    console.log(`Location sheet: ${locationFile}`);
+    console.log(`Locations: ${seriesConfig.locations.map(location => location.name).join(", ")}`);
     console.log(`Previous image reference: ${usePreviousImage}`);
     console.log(`Image API: ${CONFIG.imageApi}` +
         (CONFIG.moderationFallback ? ` (moderation fallback: ${CONFIG.moderationFallback})` : ""));
@@ -384,13 +388,15 @@ export async function generateSeries(
             );
         }
 
+        const references = referenceImagesFor(image, seriesDir, seriesConfig, lastAvailableImageFile);
         const savedFile = await generateImage(
             client,
             image.prompt,
             image.orientation,
             image.subjects,
-            referenceImagesFor(image, seriesDir, seriesConfig, locationFile, lastAvailableImageFile),
-            locationFile,
+            references.characterFiles,
+            references.locationName,
+            references.locationFile,
             outputFile,
             lastAvailableImageFile,
             resume
@@ -425,11 +431,6 @@ export async function rerenderSingleImage(
     }
 
     const image = plan.images[imageIndex];
-
-    const locationFile = path.resolve(
-        seriesDir,
-        seriesConfig.locationSheet
-    );
 
     const usePreviousImage = Boolean(referenceImage) ||
         seriesConfig.usePreviousImage === true;
@@ -474,13 +475,15 @@ export async function rerenderSingleImage(
 
     console.log(`Output: ${path.basename(outputFile)}`);
 
+    const references = referenceImagesFor(image, seriesDir, seriesConfig, previousImageFile);
     await generateImage(
         client,
         image.prompt,
         image.orientation,
         image.subjects,
-        referenceImagesFor(image, seriesDir, seriesConfig, locationFile, previousImageFile),
-        locationFile,
+        references.characterFiles,
+        references.locationName,
+        references.locationFile,
         outputFile,
         previousImageFile
     );

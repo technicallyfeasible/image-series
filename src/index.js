@@ -107,7 +107,7 @@ async function main() {
         fs.readFileSync(configFile, "utf8")
     );
 
-    for (const field of ["locationSheet", "briefFile"]) {
+    for (const field of ["briefFile"]) {
         if (!seriesConfig[field]) {
             throw new Error(`Missing configuration field: ${field}`);
         }
@@ -118,6 +118,23 @@ async function main() {
     }
     if (!Array.isArray(seriesConfig.characters) || seriesConfig.characters.length === 0) {
         throw new Error("Missing configuration field: characters (a non-empty array).");
+    }
+    if (!Array.isArray(seriesConfig.locations) || seriesConfig.locations.length === 0) {
+        throw new Error("Missing configuration field: locations (a non-empty array).");
+    }
+    if ("locationSheet" in seriesConfig) {
+        throw new Error("locationSheet is no longer supported; use locations: [{ name, locationSheet, description }].");
+    }
+    const locationNames = new Set();
+    for (const location of seriesConfig.locations) {
+        if (!location.name?.trim() || !location.description?.trim() || !location.locationSheet) {
+            throw new Error("Each location needs name, locationSheet, and description.");
+        }
+        const normalizedName = location.name.trim();
+        if (locationNames.has(normalizedName)) {
+            throw new Error("Location names must be unique.");
+        }
+        locationNames.add(normalizedName);
     }
 
     if (

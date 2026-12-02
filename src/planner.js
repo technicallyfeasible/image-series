@@ -53,6 +53,7 @@ const OUTLINE_SCHEMA = {
                 properties: {
                     number: { type: "integer" },
                     subjects: { type: "array", minItems: 1, items: { type: "string" } },
+                    location: { type: "string" },
                     scene: { type: "string" },
                     action: { type: "string" },
                     orientation: {
@@ -69,6 +70,7 @@ const OUTLINE_SCHEMA = {
                 required: [
                     "number",
                     "subjects",
+                    "location",
                     "scene",
                     "action",
                     "orientation",
@@ -135,7 +137,7 @@ async function createStructuredResponse(client, input, schema, schemaName) {
     }
 }
 
-function validateOutline(outline, characterNames) {
+function validateOutline(outline, characterNames, locationNames) {
     if (!outline || !Array.isArray(outline.images) || outline.images.length === 0) {
         throw new Error("Invalid series outline: no images.");
     }
@@ -162,12 +164,22 @@ function validateOutline(outline, characterNames) {
                 `Invalid series outline: missing series_description.${field}.`
             );
         }
+
     }
 
     outline.images.forEach((image, index) => {
         if (image.number !== index + 1) {
             throw new Error(
                 "Invalid outline numbering: image numbers must be consecutive, starting at 1."
+            );
+        }
+
+        if (!image.location && locationNames.size === 1) {
+            image.location = [...locationNames][0];
+        }
+        if (!locationNames.has(image.location)) {
+            throw new Error(
+                `Invalid location for image ${image.number}: use one configured location name.`
             );
         }
 
@@ -275,7 +287,7 @@ async function createSeriesOutline(
     outlinePrompt,
     brief,
     characters,
-    location
+    locations
 ) {
     return createStructuredResponse(
         client,
@@ -295,15 +307,10 @@ async function createSeriesOutline(
                         { type: "input_text", text: `CHARACTER REFERENCE: ${character.name}\nDESCRIPTION: ${character.description}` },
                         { type: "input_image", image_url: character.image, detail: "high" }
                     ])),
-                    {
-                        type: "input_text",
-                        text: "LOCATION REFERENCE SHEET:"
-                    },
-                    {
-                        type: "input_image",
-                        image_url: location,
-                        detail: "high"
-                    }
+                    ...locations.flatMap(location => ([
+                        { type: "input_text", text: `LOCATION REFERENCE: ${location.name}\nDESCRIPTION: ${location.description}` },
+                        { type: "input_image", image_url: location.image, detail: "high" }
+                    ]))
                 ]
             }
         ],
@@ -318,7 +325,8 @@ async function createPromptBatch(
     outline,
     batch,
     previousImage,
-    characters
+    characters,
+    locations
 ) {
     const content = [
         {
@@ -346,6 +354,10 @@ async function createPromptBatch(
         ...characters.flatMap(character => ([
             { type: "input_text", text: `CHARACTER REFERENCE FOR ${character.name}: ${character.description}` },
             { type: "input_image", image_url: character.image, detail: "high" }
+        ])),
+        ...locations.flatMap(location => ([
+            { type: "input_text", text: `LOCATION REFERENCE FOR ${location.name}: ${location.description}` },
+            { type: "input_image", image_url: location.image, detail: "high" }
         ]))
     ];
 
@@ -391,15 +403,25 @@ export async function createSeriesPlan(
             image: readImageDataUrl(path.resolve(seriesDir, character.characterSheet))
         };
     });
+    if (!Array.isArray(seriesConfig.locations) || seriesConfig.locations.length === 0) {
+        throw new Error("Configuration must include a non-empty locations array; each location needs name, locationSheet, and description.");
+    }
+    const locations = seriesConfig.locations.map(location => {
+        if (!location.name?.trim() || !location.description?.trim() || !location.locationSheet) {
+            throw new Error("Each location needs name, locationSheet, and description.");
+        }
+        return {
+            name: location.name.trim(),
+            description: location.description.trim(),
+            image: readImageDataUrl(path.resolve(seriesDir, location.locationSheet))
+        };
+    });
     const characterNames = new Set(characters.map(character => character.name));
     if (characterNames.size !== characters.length) throw new Error("Character names must be unique.");
-    const locationFile = path.resolve(
-        seriesDir,
-        seriesConfig.locationSheet
-    );
+    const locationNames = new Set(locations.map(location => location.name));
+    if (locationNames.size !== locations.length) throw new Error("Location names must be unique.");
 
     const brief = readText(briefFile);
-    const location = readImageDataUrl(locationFile);
     const outlinePath = path.join(seriesDir, CONFIG.outlineFile);
 
     let outline;
@@ -407,7 +429,8 @@ export async function createSeriesPlan(
     if (!regenerateOutline && fs.existsSync(outlinePath)) {
         console.log(`\nUsing existing outline: ${outlinePath}`);
         outline = JSON.parse(fs.readFileSync(outlinePath, "utf8"));
-        validateOutline(outline, characterNames);
+        validateOutline(outline, characterNames, locationNames);
+        saveJson(outlinePath, outline);
     } else {
         console.log(
             "\nCreating series description and chronological outline..."
@@ -418,10 +441,10 @@ export async function createSeriesPlan(
             outlinePrompt,
             brief,
             characters,
-            location
+            locations
         );
 
-        validateOutline(outline, characterNames);
+        validateOutline(outline, characterNames, locationNames);
         saveJson(outlinePath, outline);
 
         console.log(
@@ -444,6 +467,8 @@ export async function createSeriesPlan(
 
         const batchNames = new Set(batch.flatMap(image => image.subjects));
         const batchCharacters = characters.filter(character => batchNames.has(character.name));
+        const batchLocationNames = new Set(batch.map(image => image.location));
+        const batchLocations = locations.filter(location => batchLocationNames.has(location.name));
 
         const firstNumber = batch[0].number;
         const lastNumber = batch[batch.length - 1].number;
@@ -463,7 +488,8 @@ export async function createSeriesPlan(
             outline,
             batch,
             previousImage,
-            batchCharacters
+            batchCharacters,
+            batchLocations
         );
 
         validateBatch(batchResult, batch);

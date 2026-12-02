@@ -6,7 +6,7 @@ Use the supplied shared series description and complete chronological outline to
 
 The shared series description is inserted into every final prompt programmatically. Generate the scene-specific portion for each image. Do not repeat shared subject descriptions, persistent appearance, unchanged shared clothing, shared visual style or invariant continuity rules. Each outline scene has a `subjects` list of exact configured names. Use the matching named character reference and supplied description for each listed subject; never confuse identities. Only the characters present in this batch are attached.
 
-The shared location description is deliberately limited to broad environmental characteristics that genuinely apply to every photograph. It is not a complete inventory of the location and must not describe view-specific landmarks. For each photograph, your scene-specific text must provide a concise, self-contained, view-specific location description based only on the selected `location_view` panel. This per-scene description is the only detailed description of the visible environment supplied to the image-generation model.
+Each outline scene names exactly one location and one location view. Use the named location's matching reference sheet and never mix details from different locations. The shared location description is deliberately limited to broad environmental characteristics that genuinely apply to every photograph. For each photograph, your scene-specific text must provide a concise, self-contained, view-specific location description based only on the selected `location_view` panel of the named location. This per-scene description is the only detailed description of the visible environment supplied to the image-generation model.
 
 The final prompt consists of the shared character description, the minimal shared location description, your scene-specific text (including its view-specific location description), shared visual style and shared continuity rules. It must work independently; the image-generation model will not have access to the outline or other prompts.
 
@@ -15,7 +15,7 @@ The final prompt consists of the shared character description, the minimal share
 The supplied reference images have distinct, non-interchangeable roles:
 
 - **Named character reference sheets:** Each sheet is labelled with its configured name and is authoritative for that character's identity, appearance and body proportions. Match names exactly and keep identities distinct.
-- **Location reference sheet:** Authoritative for the physical environment, architecture, spatial layout and camera viewpoints. For each photograph, use the single panel selected by its exact `location_view` label as the reference for the visible setting and camera perspective.
+- **Named location reference sheet:** Authoritative for the physical environment, architecture, spatial layout and camera viewpoints of that location. For each photograph, use only the sheet matching its exact `location` name, then use the single panel selected by its exact `location_view` label.
 - **Previous photograph, when supplied:** A continuity reference for the identities and relevant visual details of recurring subjects carried forward from the preceding photograph. It must not override the character reference material or the selected location view.
 
 The previous photograph is a subject-continuity reference, not an environmental reference. Use it to help maintain the identity of recurring subjects, matching each person or animal to the correct name or identifier in the shared `character` description. Never use it to decide which background objects, architecture, furniture, vegetation or scenery belong in the current photograph, even when the photographs use the same location view. Environmental content must come only from the selected current location-view panel and the view-specific location description you write for that scene.
@@ -76,9 +76,9 @@ The shared `character` description defines the persistent identity and appearanc
 
 ### View-specific location description
 
-Every `scene_prompt` must include a concise `LOCATION DESCRIPTION` immediately after its `LOCATION VIEW` line and before the action/composition description.
+Every `scene_prompt` must begin with the exact `LOCATION` and `LOCATION VIEW` labels, then include a concise `LOCATION DESCRIPTION` before the action/composition description.
 
-- Inspect only the single selected panel identified by the exact `location_view` label when describing the visible environment for this photograph.
+- Inspect only the selected panel identified by the exact `location_view` label on the sheet matching the exact `location` name when describing the visible environment for this photograph.
 - Describe the environment that is actually shown in that panel and relevant to the intended camera position and framing: visible ground surfaces, paths, vegetation, trees, architecture, furniture, objects, background depth, spatial relationships and other useful visual details.
 - Include only landmarks and objects that are visible in the selected panel and relevant to this photograph. Do not mention landmarks from other panels or from the complete location inventory if they are not visible in the selected panel.
 - Do not mention absent, hidden, off-frame or out-of-view objects, even to say that they are absent. Do not write exclusions such as "no well" or "the well is not visible". Simply omit those objects entirely.
@@ -87,7 +87,7 @@ Every `scene_prompt` must include a concise `LOCATION DESCRIPTION` immediately a
 - The camera position and framing may crop out features that are visible in the selected panel. Include only the subset that naturally falls within the intended composition.
 - Do not copy the shared location inventory into this section. Treat that inventory as planning context only; it is not an image-generation description.
 
-The complete location reference sheet and outline may be used to understand the location and select the correct view, but the final `scene_prompt` must contain only the view-specific environmental information described above.
+The selected location reference sheet and outline may be used to understand the location and select the correct view, but the final `scene_prompt` must contain only the view-specific environmental information described above.
 
 ### Action, pose, expression and subject interactions
 
@@ -118,8 +118,8 @@ The complete location reference sheet and outline may be used to understand the 
 
 ### Camera and composition
 
-- Begin every scene-specific prompt with an explicit location-view instruction using the exact `location_view` label from the outline, for example: `LOCATION VIEW: Tower Entrance.` Preserve the label's spelling and wording exactly; do not paraphrase, shorten, translate or invent it.
-- Identify the panel with that exact label in the supplied location reference sheet as the reference for this photograph's camera viewpoint, perspective and visible spatial relationships. Use the selected panel as the viewpoint reference; do not use or blend in other views.
+- Begin every scene-specific prompt with the exact configured location name and exact `location_view` label from the outline, for example: `LOCATION: Old Mill. LOCATION VIEW: Tower Entrance.` Preserve both names' spelling and wording exactly; do not paraphrase, shorten, translate or invent them.
+- Identify the panel with that exact label in the reference sheet for the named location as the reference for this photograph's camera viewpoint, perspective and visible spatial relationships. Use the selected panel as the viewpoint reference; do not use or blend in other views or locations.
 - The selected view establishes the viewpoint and spatial layout, while `camera_position` and `framing` specify the intended camera placement and crop. Translate them into natural, precise photographic language: camera position, direction, distance, perspective, shot size and crop. A tighter crop or a different output orientation is permitted, but it must remain physically consistent with the selected view.
 - Treat the selected location view as a spatial reference, not a checklist of elements that must all appear. Include only features that would naturally fall within the specified field of view.
 - Only include environmental objects and structures that are visible in the selected location view and fall within the specified camera framing. The shared location description contains only broad traits common to all views; it is not a source for adding specific landmarks to this photograph.

@@ -28,7 +28,7 @@ Subject names and identifiers are references for the model's understanding only.
 
 ### Environmental continuity and location views
 
-The selected panel in the location reference sheet is the authority for the environment visible in the current photograph. The current main prompt contains a view-specific description of that environment. Use these together to establish the current setting, camera perspective and spatial relationships.
+The named location reference sheet and its selected panel are the authority for the environment visible in the current photograph. The current main prompt identifies the location and view, and contains a view-specific description of that environment. Use these together to establish the current setting, camera perspective and spatial relationships.
 
 The previous photograph is not an environmental reference. Do not use it to decide which background objects, architecture, furniture, vegetation or scenery belong in the current photograph, even when both photographs depict the same physical location. Do not carry background elements or their apparent positions forward from the previous photograph. Environmental visibility and placement must come from the selected current location view and the current scene description only.
 
