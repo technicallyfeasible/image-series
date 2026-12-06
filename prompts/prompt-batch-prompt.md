@@ -51,6 +51,7 @@ For each image, use its `state_before`, `action` and `state_after` to determine 
 - Use `state_after` to reason about later outline entries only. Do not copy its future results into the current prompt unless the photograph depicts the completed action and those results are already visible at the shutter moment.
 - For an action in progress, describe one physically plausible instant during the action. Do not show before and after states simultaneously unless that is physically what the action looks like.
 - For a static moment, describe the single current state without inventing a transition.
+- Favor a naturally photographable, clearly readable instant. Unless the creative brief explicitly calls for it, do not show a subject partway through sitting down or rising from a seat; resolve the scene as a completed, balanced seated pose or a completed standing pose where that preserves the outline's intent. Walking is acceptable. Likewise, avoid strained or precarious balance, unsupported leaning, tangled or ambiguous limb overlaps, unnecessary joint contortion, and poses that hide faces or important interactions when a small adjustment would keep them visible. An explicit position, pose or transition in the brief always overrides these defaults; depict it clearly and as physically plausibly as possible.
 
 The immediately preceding outline entry may be used to check what has already happened. Carry forward only changes that have actually occurred by the current photograph. Never carry forward a change belonging to a later photograph.
 
