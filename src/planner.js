@@ -8,7 +8,8 @@ import * as grokApi from "./grok.js";
 import {
     readText,
     readImageDataUrl,
-    saveJson
+    saveJson,
+    formatDuration
 } from "./utils.js";
 
 const PROMPT_BATCH_SIZE = 10;
@@ -408,6 +409,7 @@ export async function createSeriesPlan(
     const planPath = path.join(seriesDir, CONFIG.planFile);
     if (fs.existsSync(planPath)) {
         console.log(`Using existing photographic plan: ${planPath}`);
+        console.log("Prompt generation time: not recorded (using existing plan).");
         return JSON.parse(fs.readFileSync(planPath, "utf8"));
     }
 
@@ -462,6 +464,7 @@ export async function createSeriesPlan(
 
     if (!regenerateOutline && fs.existsSync(outlinePath)) {
         console.log(`\nUsing existing outline: ${outlinePath}`);
+        console.log("Series outline generation time: not recorded (using existing outline).");
         outline = JSON.parse(fs.readFileSync(outlinePath, "utf8"));
         validateOutline(outline, characterNames, locationsByName);
         saveJson(outlinePath, outline);
@@ -470,19 +473,26 @@ export async function createSeriesPlan(
             "\nCreating series description and chronological outline..."
         );
 
-        outline = await createSeriesOutline(
-            client,
-            outlinePrompt,
-            brief,
-            characters,
-            locations
-        );
+        const outlineStartedAt = Date.now();
+        try {
+            outline = await createSeriesOutline(
+                client,
+                outlinePrompt,
+                brief,
+                characters,
+                locations
+            );
 
-        // Keep the planner's raw response available for manual inspection even
-        // when validation rejects it.
-        saveJson(outlinePath, outline);
-        validateOutline(outline, characterNames, locationsByName);
-        saveJson(outlinePath, outline);
+            // Keep the planner's raw response available for manual inspection even
+            // when validation rejects it.
+            saveJson(outlinePath, outline);
+            validateOutline(outline, characterNames, locationsByName);
+            saveJson(outlinePath, outline);
+        } finally {
+            console.log(
+                `Series outline generation time: ${formatDuration(Date.now() - outlineStartedAt)}.`
+            );
+        }
 
         console.log(
             `Created outline with ${outline.images.length} images.`
@@ -491,6 +501,7 @@ export async function createSeriesPlan(
     }
 
     const finalImages = [];
+    const promptsStartedAt = Date.now();
 
     for (
         let start = 0;
@@ -600,6 +611,10 @@ export async function createSeriesPlan(
     );
 
     saveJson(planPath, plan);
+
+    console.log(
+        `All prompts generated in ${formatDuration(Date.now() - promptsStartedAt)}.`
+    );
 
     console.log(
         `\nCreated plan with ${plan.images.length} images.`

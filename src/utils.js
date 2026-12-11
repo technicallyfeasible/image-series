@@ -269,6 +269,28 @@ export function outputFilename(folder, number, format) {
     );
 }
 
+export function formatDuration(milliseconds) {
+    const durationMs = Math.max(0, milliseconds);
+    if (durationMs < 1000) {
+        return `${Math.round(durationMs)} ms`;
+    }
+
+    const totalSeconds = durationMs / 1000;
+    if (totalSeconds < 60) {
+        return `${totalSeconds.toFixed(1)} s`;
+    }
+
+    const minutes = Math.floor(totalSeconds / 60);
+    const seconds = totalSeconds - minutes * 60;
+    if (minutes < 60) {
+        return `${minutes}m ${seconds.toFixed(1)}s`;
+    }
+
+    const hours = Math.floor(minutes / 60);
+    const remainingMinutes = minutes % 60;
+    return `${hours}h ${remainingMinutes}m ${seconds.toFixed(1)}s`;
+}
+
 // Look for the same image basename using all supported image extensions.
 // This lets resume and continuity work when a provider returns a format
 // different from IMAGE_FORMAT.

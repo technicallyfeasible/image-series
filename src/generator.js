@@ -16,7 +16,8 @@ import {
     getImageDimensions,
     validateDimensions,
     getImageOrientation,
-    nextImageVariantFilename
+    nextImageVariantFilename,
+    formatDuration
 } from "./utils.js";
 
 const imageApis = {
@@ -344,6 +345,7 @@ export async function generateSeries(
 
         if (startIndex === -1) {
             console.log("\nAll images have already been generated.");
+            console.log("Image generation duration statistics unavailable: no new images were generated.");
             return;
         }
 
@@ -380,6 +382,7 @@ export async function generateSeries(
     }
 
     console.log("\nGenerating photographs...\n");
+    const generatedImageDurations = [];
 
     for (const image of plan.images.slice(startIndex)) {
         const outputFile = outputFilename(
@@ -399,6 +402,11 @@ export async function generateSeries(
         }
 
         const references = referenceImagesFor(image, seriesDir, seriesConfig, lastAvailableImageFile);
+        const existingOutput = findExistingImageFile(outputFile);
+        const willSkipExisting = Boolean(
+            existingOutput && (resume || !CONFIG.overwriteImages)
+        );
+        const imageStartedAt = Date.now();
         const savedFile = await generateImage(
             client,
             image.prompt,
@@ -413,11 +421,44 @@ export async function generateSeries(
             image.continuity_hint
         );
 
+        const imageDuration = Date.now() - imageStartedAt;
+        if (willSkipExisting) {
+            console.log(
+                `Image ${image.number}: skipped existing file (no generation time recorded).`
+            );
+        } else if (savedFile) {
+            generatedImageDurations.push(imageDuration);
+            console.log(
+                `Image ${image.number} generated in ${formatDuration(imageDuration)}.`
+            );
+        } else {
+            console.log(
+                `Image ${image.number} produced no output after ${formatDuration(imageDuration)}.`
+            );
+        }
+
         // Only advance continuity when an image exists. A moderation skip
         // must not replace the last successful reference.
         if (!referenceImage && usePreviousImage && savedFile) {
             lastAvailableImageFile = savedFile;
         }
+    }
+
+    if (generatedImageDurations.length > 0) {
+        const sortedDurations = [...generatedImageDurations].sort((a, b) => a - b);
+        const middle = Math.floor(sortedDurations.length / 2);
+        const median = sortedDurations.length % 2 === 0
+            ? (sortedDurations[middle - 1] + sortedDurations[middle]) / 2
+            : sortedDurations[middle];
+
+        console.log(
+            `Image generation durations (${generatedImageDurations.length} images): ` +
+            `min ${formatDuration(sortedDurations[0])}, ` +
+            `median ${formatDuration(median)}, ` +
+            `max ${formatDuration(sortedDurations[sortedDurations.length - 1])}.`
+        );
+    } else {
+        console.log("Image generation duration statistics unavailable: no new images were generated.");
     }
 
     console.log("\nGeneration completed.");
