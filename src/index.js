@@ -130,6 +130,12 @@ async function main() {
         if (!location.name?.trim() || !location.description?.trim() || !location.locationSheet) {
             throw new Error("Each location needs name, locationSheet, and description.");
         }
+        if (
+            location.hasLabeledViews !== undefined &&
+            typeof location.hasLabeledViews !== "boolean"
+        ) {
+            throw new Error(`locations.${location.name}.hasLabeledViews must be true or false.`);
+        }
         const normalizedName = location.name.trim();
         if (locationNames.has(normalizedName)) {
             throw new Error("Location names must be unique.");

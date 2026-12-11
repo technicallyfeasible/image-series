@@ -58,7 +58,8 @@ Example `my-series/series.json`:
     {
       "name": "Old Town",
       "locationSheet": "old-town.jpg",
-      "description": "A narrow medieval square with a stone fountain."
+      "description": "A narrow medieval square with a stone fountain.",
+      "hasLabeledViews": true
     },
     {
       "name": "Riverside",
@@ -70,7 +71,7 @@ Example `my-series/series.json`:
 }
 ```
 
-`briefFile`, a non-empty `characters` array, and a non-empty `locations` array are required. Each character needs a unique `name`, a `characterSheet` path, and a concise `description`. Each location needs a unique `name`, a `locationSheet` path, and a concise `description`. Every outline scene selects exactly one configured location, and generation attaches only that location's sheet. Reference images may be PNG, JPG/JPEG, or WebP. `usePreviousImage` is optional and defaults to `false`; when enabled, the previous available image is added as a continuity reference during generation and rerenders. Each outline scene records a `subjects` array of configured character names visible in that photograph.
+`briefFile`, a non-empty `characters` array, and a non-empty `locations` array are required. Each character needs a unique `name`, a `characterSheet` path, and a concise `description`. Each location needs a unique `name`, a `locationSheet` path, and a concise `description`. `hasLabeledViews` is optional and defaults to `true`; set it to `false` when the location sheet has no separately labeled subviews. In that case the outline stores an empty `location_view`, and prompt generation uses the whole sheet as its location reference. Every outline scene selects exactly one configured location, and generation attaches only that location's sheet. Reference images may be PNG, JPG/JPEG, or WebP. `usePreviousImage` is optional and defaults to `false`; when enabled, the previous available image is added as a continuity reference during generation and rerenders. Each outline scene records a `subjects` array of configured character names visible in that photograph.
 
 When `PLANNER_API=grok`, the character and location reference sheets must be PNG or JPG/JPEG; Grok's image-understanding API does not accept WebP input.
 

@@ -23,6 +23,14 @@ const BATCH_PROMPT_FILE = path.join(
     PROMPTS_DIR,
     "prompt-batch-prompt.md"
 );
+const LOCATION_VIEWS_PROMPT_FILE = path.join(
+    PROMPTS_DIR,
+    "location-views-prompt.md"
+);
+const LOCATION_NO_VIEWS_PROMPT_FILE = path.join(
+    PROMPTS_DIR,
+    "location-no-views-prompt.md"
+);
 
 const OUTLINE_SCHEMA = {
     type: "object",
@@ -137,7 +145,7 @@ async function createStructuredResponse(client, input, schema, schemaName) {
     }
 }
 
-function validateOutline(outline, characterNames, locationNames) {
+function validateOutline(outline, characterNames, locationsByName) {
     if (!outline || !Array.isArray(outline.images) || outline.images.length === 0) {
         throw new Error("Invalid series outline: no images.");
     }
@@ -174,10 +182,11 @@ function validateOutline(outline, characterNames, locationNames) {
             );
         }
 
-        if (!image.location && locationNames.size === 1) {
-            image.location = [...locationNames][0];
+        if (!image.location && locationsByName.size === 1) {
+            image.location = [...locationsByName.keys()][0];
         }
-        if (!locationNames.has(image.location)) {
+        const location = locationsByName.get(image.location);
+        if (!location) {
             throw new Error(
                 `Invalid location for image ${image.number}: use one configured location name.`
             );
@@ -203,7 +212,6 @@ function validateOutline(outline, characterNames, locationNames) {
         for (const field of [
             "scene",
             "action",
-            "location_view",
             "camera_position",
             "framing",
             "state_before",
@@ -218,6 +226,19 @@ function validateOutline(outline, characterNames, locationNames) {
                     `Invalid outline: image ${image.number} has an empty ${field}.`
                 );
             }
+        }
+
+        if (
+            typeof image.location_view !== "string" ||
+            (location.hasLabeledViews && !image.location_view.trim()) ||
+            (!location.hasLabeledViews && image.location_view.trim())
+        ) {
+            const expectation = location.hasLabeledViews
+                ? "a non-empty labeled view"
+                : "an empty value because this location has no labeled views";
+            throw new Error(
+                `Invalid location_view for image ${image.number}: expected ${expectation}.`
+            );
         }
     });
 }
@@ -308,7 +329,7 @@ async function createSeriesOutline(
                         { type: "input_image", image_url: character.image, detail: "high" }
                     ])),
                     ...locations.flatMap(location => ([
-                        { type: "input_text", text: `LOCATION REFERENCE: ${location.name}\nDESCRIPTION: ${location.description}` },
+                        { type: "input_text", text: `LOCATION REFERENCE: ${location.name}\nDESCRIPTION: ${location.description}\n${location.viewPrompt}` },
                         { type: "input_image", image_url: location.image, detail: "high" }
                     ]))
                 ]
@@ -356,7 +377,7 @@ async function createPromptBatch(
             { type: "input_image", image_url: character.image, detail: "high" }
         ])),
         ...locations.flatMap(location => ([
-            { type: "input_text", text: `LOCATION REFERENCE FOR ${location.name}: ${location.description}` },
+            { type: "input_text", text: `LOCATION REFERENCE FOR ${location.name}: ${location.description}\n${location.viewPrompt}` },
             { type: "input_image", image_url: location.image, detail: "high" }
         ]))
     ];
@@ -413,13 +434,19 @@ export async function createSeriesPlan(
         return {
             name: location.name.trim(),
             description: location.description.trim(),
-            image: readImageDataUrl(path.resolve(seriesDir, location.locationSheet))
+            image: readImageDataUrl(path.resolve(seriesDir, location.locationSheet)),
+            hasLabeledViews: location.hasLabeledViews ?? true,
+            viewPrompt: readText(
+                location.hasLabeledViews === false
+                    ? LOCATION_NO_VIEWS_PROMPT_FILE
+                    : LOCATION_VIEWS_PROMPT_FILE
+            )
         };
     });
     const characterNames = new Set(characters.map(character => character.name));
     if (characterNames.size !== characters.length) throw new Error("Character names must be unique.");
-    const locationNames = new Set(locations.map(location => location.name));
-    if (locationNames.size !== locations.length) throw new Error("Location names must be unique.");
+    const locationsByName = new Map(locations.map(location => [location.name, location]));
+    if (locationsByName.size !== locations.length) throw new Error("Location names must be unique.");
 
     const brief = readText(briefFile);
     const outlinePath = path.join(seriesDir, CONFIG.outlineFile);
@@ -429,7 +456,7 @@ export async function createSeriesPlan(
     if (!regenerateOutline && fs.existsSync(outlinePath)) {
         console.log(`\nUsing existing outline: ${outlinePath}`);
         outline = JSON.parse(fs.readFileSync(outlinePath, "utf8"));
-        validateOutline(outline, characterNames, locationNames);
+        validateOutline(outline, characterNames, locationsByName);
         saveJson(outlinePath, outline);
     } else {
         console.log(
@@ -444,7 +471,10 @@ export async function createSeriesPlan(
             locations
         );
 
-        validateOutline(outline, characterNames, locationNames);
+        // Keep the planner's raw response available for manual inspection even
+        // when validation rejects it.
+        saveJson(outlinePath, outline);
+        validateOutline(outline, characterNames, locationsByName);
         saveJson(outlinePath, outline);
 
         console.log(

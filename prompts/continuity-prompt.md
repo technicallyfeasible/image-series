@@ -28,11 +28,11 @@ Subject names and identifiers are references for the model's understanding only.
 
 ### Environmental continuity and location views
 
-The named location reference sheet and its selected panel are the authority for the environment visible in the current photograph. The current main prompt identifies the location and view, and contains a view-specific description of that environment. Use these together to establish the current setting, camera perspective and spatial relationships.
+The named location reference sheet is the authority for the environment visible in the current photograph. When it has labeled views, the current main prompt identifies the selected panel; when it has no labeled views, the whole sheet is the location reference. The main prompt also contains a description of the environment relevant to the current framing. Use these together to establish the current setting, camera perspective and spatial relationships.
 
-The previous photograph is not an environmental reference. Do not use it to decide which background objects, architecture, furniture, vegetation or scenery belong in the current photograph, even when both photographs depict the same physical location. Do not carry background elements or their apparent positions forward from the previous photograph. Environmental visibility and placement must come from the selected current location view and the current scene description only.
+The previous photograph is not an environmental reference. Do not use it to decide which background objects, architecture, furniture, vegetation or scenery belong in the current photograph, even when both photographs depict the same physical location. Do not carry background elements or their apparent positions forward from the previous photograph. Environmental visibility and placement must come from the applicable current location reference and the current scene description only.
 
-Preserve environmental continuity only for features that are independently visible in the selected current location view and relevant to the current framing. When such a feature is also recognizable in the previous photograph, its identity and established physical state may remain consistent, but its visibility, position in the image and apparent perspective must be determined by the current view. Do not mention or depict features that are outside the current view or not relevant to the current composition.
+Preserve environmental continuity only for features that are independently supported by the current location reference and relevant to the current framing. When such a feature is also recognizable in the previous photograph, its identity and established physical state may remain consistent, but its visibility, position in the image and apparent perspective must be determined by the current camera position and framing. Do not mention or depict features outside the current composition.
 
 The selected view is not a checklist: the camera framing may exclude features that are visible in its reference panel. Do not add environmental objects merely to demonstrate continuity.
 
@@ -40,7 +40,7 @@ The selected view is not a checklist: the camera framing may exclude features th
 
 The main prompt describes the photograph to generate and is authoritative for which subjects are present, their actions and interactions, pose, current clothing and appearance changes, camera position, framing, lighting and composition.
 
-The shared character descriptions and character reference define the persistent identity of each subject. The selected location view and the view-specific location description in the main prompt determine the physical environment and which parts of it are visible. The previous photograph provides subject continuity only; it must not supply environmental content or override the current scene.
+The shared character descriptions and character reference define the persistent identity of each subject. The applicable location reference and location description in the main prompt determine the physical environment and which parts of it are visible. The previous photograph provides subject continuity only; it must not supply environmental content or override the current scene.
 
 The new photograph must depict the specific moment described in the main prompt, not reproduce or approximate the previous photograph.
 
