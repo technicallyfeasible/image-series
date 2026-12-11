@@ -136,7 +136,8 @@ export async function generateImage(
     locationFile,
     outputFile,
     previousImageFile = null,
-    skipExisting = false
+    skipExisting = false,
+    continuityHint = ""
 ) {
     const existingFile = findExistingImageFile(outputFile);
 
@@ -177,6 +178,11 @@ export async function generateImage(
         `${index + 1}. ${subjectNames[index]} character sheet`
     );
     subjectReferenceMap.push(`${subjectReferenceMap.length + 1}. ${locationName} location reference sheet`);
+    if (previousImageFile) {
+        subjectReferenceMap.push(
+            `${subjectReferenceMap.length + 1}. previous photograph (continuity reference)`
+        );
+    }
     let finalPrompt = prompt;
 
     finalPrompt += `\n\nREFERENCE IMAGE ORDER\n${subjectReferenceMap.join("\n")}\nMatch each character sheet to the exact named subject in this scene. The ${locationName} location reference follows all character sheets.`;
@@ -189,13 +195,17 @@ export async function generateImage(
         }
 
         imageFiles.push(previousImageFile);
-        finalPrompt += "\nThe final attached image is the previous photograph and is for subject continuity only.";
+        finalPrompt += `\nThe final attached image is reference image ${imageFiles.length}, counting from 1 in the REFERENCE IMAGE ORDER above. It is the previous photograph and is for subject continuity only.`;
 
         const continuityPrompt = readText(
             CONFIG.continuityPromptFile
         );
 
         finalPrompt += `\n\n${continuityPrompt}`;
+
+        if (typeof continuityHint === "string" && continuityHint.trim()) {
+            finalPrompt += `\n\nIMAGE-SPECIFIC CONTINUITY GUIDANCE\n${continuityHint}`;
+        }
     }
 
     const maxRetries = CONFIG.moderationErrorRetries;
@@ -399,7 +409,8 @@ export async function generateSeries(
             references.locationFile,
             outputFile,
             lastAvailableImageFile,
-            resume
+            resume,
+            image.continuity_hint
         );
 
         // Only advance continuity when an image exists. A moderation skip
@@ -485,7 +496,9 @@ export async function rerenderSingleImage(
         references.locationName,
         references.locationFile,
         outputFile,
-        previousImageFile
+        previousImageFile,
+        false,
+        image.continuity_hint
     );
 
     console.log("\nRe-render completed.");

@@ -112,9 +112,10 @@ const BATCH_SCHEMA = {
                 type: "object",
                 properties: {
                     number: { type: "integer" },
-                    scene_prompt: { type: "string" }
+                    scene_prompt: { type: "string" },
+                    continuity_hint: { type: "string" }
                 },
-                required: ["number", "scene_prompt"],
+                required: ["number", "scene_prompt", "continuity_hint"],
                 additionalProperties: false
             }
         }
@@ -288,6 +289,12 @@ function validateBatch(batchResult, expectedImages) {
         ) {
             throw new Error(
                 `Empty scene prompt for image ${item.number}.`
+            );
+        }
+
+        if (typeof item.continuity_hint !== "string") {
+            throw new Error(
+                `Invalid continuity hint for image ${item.number}.`
             );
         }
 
@@ -533,6 +540,9 @@ export async function createSeriesPlan(
 
         for (const image of batch) {
             const scenePrompt = promptsByNumber.get(image.number);
+            const batchPromptItem = batchResult.prompts.find(
+                item => item.number === image.number
+            );
             const prompt = assembleFinalPrompt(
                 outline.series_description,
                 scenePrompt
@@ -540,7 +550,8 @@ export async function createSeriesPlan(
 
             finalImages.push({
                 ...image,
-                prompt
+                prompt,
+                continuity_hint: batchPromptItem.continuity_hint
             });
 
             console.log(

@@ -37,6 +37,7 @@ Each `scene_prompt` describes exactly one photograph at one specific point in ti
 - Do not include the full sequence of actions or summarize the character's progression. Describe only the action and state visible now.
 - Use a brief past-tense reference only when a completed earlier action is necessary to explain a visible current state. Do not narrate an object's or garment's history.
 - Do not let knowledge of a later scene alter the current scene. An object or garment must not appear in a future location before it has actually been moved there.
+- If a scene requires a dynamic object that is not visible in its selected location view, explicitly describe the object's current presence, position and state in that scene's prompt. It may be a prop involved in the current action, a prop staged and currently waiting to be used, or the result of an action already completed. Do not rely on the previous photograph or the image model's inference to introduce it.
 
 The complete outline is provided for reasoning about continuity, not for reproducing previous or future scene descriptions in each prompt.
 
@@ -111,6 +112,7 @@ The location reference sheet and outline may be used to understand the location 
 - Objects already moved or picked up must not remain in their former positions unless returned.
 - Objects not yet moved must remain in their current positions, even if they move in a later scene.
 - Include relevant background details only when supported by the applicable location reference and within the current framing. Do not use background details from another view or the complete location inventory.
+- Treat static background objects as authorized by the selected location view (or whole sheet for locations without labeled views). An object absent from that reference may appear only when the current scene explicitly describes it as a dynamic prop or setup, an interaction object, or a completed action result, including its current state and position.
 - Explicitly describe spatial relationships between each participating subject, furniture, objects and other important elements.
 - When multiple similar or repeated objects are visible, identify the specific object involved by its position relative to recognisable landmarks in the applicable location reference and, where useful, by its distinguishing appearance. For example, say "the low stone block in the centre of the view, immediately in front of the tree" rather than simply "the stone".
 - Apply this precision to objects a subject touches, sits on, leans against, stands beside or otherwise interacts with, as well as to important background features. Use descriptions that let the image model distinguish the intended object from nearby alternatives.
@@ -175,8 +177,10 @@ Do not compress descriptions to save tokens. Do not assume the image-generation 
 
 The scene-specific text should be substantial and appropriately detailed for the complexity of the scene. Avoid generic filler and unnecessary repetition.
 
+For each image, also write a concise `continuity_hint` describing which details, if any, from the immediately preceding photograph are relevant to this scene. Use the complete outline and adjacent scene states to identify only subjects, interactions or explicitly described dynamic objects that should carry through. Never use the hint to authorize static background objects absent from the current location reference or objects not explicitly described in the current scene prompt. Do not invent details from a previous photograph you cannot inspect. If there is no relevant carryover, return an empty string. This field is stored separately and will be included in the image-generation prompt only when an actual previous-photograph reference is attached.
+
 ## Output
 
-Return exactly one scene-specific prompt for every image in the requested batch. Preserve image numbers exactly. Do not add images, omit images, change order or include fields other than those required by the response schema.
+Return exactly one scene-specific prompt and one `continuity_hint` for every image in the requested batch. Preserve image numbers exactly. Do not add images, omit images, change order or include fields other than those required by the response schema.
 
 Return only the structured response. Do not include Markdown, code fences, commentary or additional text.
