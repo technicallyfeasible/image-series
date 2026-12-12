@@ -162,6 +162,8 @@ All settings are optional unless noted. Defaults are defined in `src/config.js`.
 | `OPENAI_IMAGE_MODEL` | `gpt-image-2.6-sunburst` | OpenAI image model. |
 | `OPENAI_IMAGE_QUALITY` | `high` | OpenAI image quality. |
 | `IMAGE_FORMAT` | `jpeg` | Requested output format: `jpeg`, `jpg`, `png`, or `webp`. Actual file extensions follow the returned image format. |
+| `IMAGE_FORMAT_CONVERT_TO` | unset | Optional local conversion target after generation or editing. Currently supports `jpg`; converted originals are removed only after successful conversion. |
+| `IMAGE_FORMAT_CONVERT_JPG_QUALITY` | `95` | Quality from 1 to 100 for local JPG conversion. Set `IMAGE_FORMAT=png` to request a lossless API source before local JPG conversion. |
 | `OPENAI_OUTPUT_COMPRESSION` | `100` | OpenAI JPEG/WebP compression, integer from 0 to 100. |
 | `GROK_IMAGE_MODEL` | `grok-imagine-image-2.0` | Grok image model. |
 | `GROK_IMAGE_RESOLUTION` | `1.5k` | Grok resolution: `1k`, `1.5k`, or `2k`. |

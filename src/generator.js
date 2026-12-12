@@ -11,8 +11,6 @@ import {
     outputFilename,
     rerenderOutputFilename,
     findExistingImageFile,
-    detectImageFormat,
-    filenameForActualFormat,
     getImageDimensions,
     validateDimensions,
     getImageOrientation,
@@ -20,6 +18,7 @@ import {
     formatDuration,
     formatDurationStatistics
 } from "./utils.js";
+import { saveImageOutput } from "./image-output.js";
 
 const imageApis = {
     openai: openaiImageApi,
@@ -64,12 +63,14 @@ export async function editImageWithProvider(client, inputFile, prompt, provider)
         }
 
         const outputBase = nextImageVariantFilename(resolvedInput, CONFIG.imageFormat);
-        const actualFormat = detectImageFormat(imageResult.buffer, imageResult.mimeType);
-        const outputFile = filenameForActualFormat(outputBase, actualFormat, false);
-        fs.writeFileSync(outputFile, imageResult.buffer);
-        console.log(`Saved ${outputFile} (${actualFormat.toUpperCase()})`);
+        const savedImage = await saveImageOutput(
+            imageResult.buffer,
+            imageResult.mimeType,
+            outputBase
+        );
+        console.log(`Saved ${savedImage.outputFile} (${savedImage.actualFormat.toUpperCase()})`);
         console.log(`Image edit completed in ${formatDuration(Date.now() - editStartedAt)}.`);
-        return outputFile;
+        return savedImage.outputFile;
     } catch (error) {
         console.log(`Image edit failed after ${formatDuration(Date.now() - editStartedAt)}.`);
         throw error;
@@ -293,16 +294,13 @@ export async function generateImage(
     }
 
     // The file signature is authoritative; MIME type is a fallback.
-    const actualFormat = detectImageFormat(
+    const savedImage = await saveImageOutput(
         imageBuffer,
-        imageResult.mimeType
+        imageResult.mimeType,
+        outputFile
     );
-
-    const actualOutputFile = filenameForActualFormat(
-        outputFile,
-        actualFormat,
-        CONFIG.overwriteImages
-    );
+    const actualOutputFile = savedImage.outputFile;
+    const actualFormat = savedImage.actualFormat;
 
     if (CONFIG.overwriteImages) {
         const parsedOutput = path.parse(outputFile);
@@ -318,8 +316,6 @@ export async function generateImage(
             }
         }
     }
-
-    fs.writeFileSync(actualOutputFile, imageBuffer);
 
     console.log(
         `Saved ${actualOutputFile} (${actualFormat.toUpperCase()})`

@@ -106,6 +106,29 @@ if (
     );
 }
 
+const imageFormatConvertTo = (process.env.IMAGE_FORMAT_CONVERT_TO || "")
+    .trim()
+    .toLowerCase();
+if (imageFormatConvertTo && imageFormatConvertTo !== "jpg") {
+    throw new Error(
+        `Invalid IMAGE_FORMAT_CONVERT_TO: ${imageFormatConvertTo}. Supported value: jpg.`
+    );
+}
+
+const imageFormatConvertJpgQuality = getNumber(
+    "IMAGE_FORMAT_CONVERT_JPG_QUALITY",
+    95
+);
+if (
+    !Number.isInteger(imageFormatConvertJpgQuality) ||
+    imageFormatConvertJpgQuality < 1 ||
+    imageFormatConvertJpgQuality > 100
+) {
+    throw new Error(
+        "Invalid IMAGE_FORMAT_CONVERT_JPG_QUALITY: expected an integer from 1 to 100."
+    );
+}
+
 const openaiImageQuality = process.env.OPENAI_IMAGE_QUALITY || "high";
 
 const grokImageQuality =
@@ -169,6 +192,9 @@ export const CONFIG = {
 
     imageFormat:
         process.env.IMAGE_FORMAT || "jpeg",
+
+    imageFormatConvertTo: imageFormatConvertTo || null,
+    imageFormatConvertJpgQuality,
 
     imageLongEdge:
         getNumber("IMAGE_LONG_EDGE", 2560),
