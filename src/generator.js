@@ -17,7 +17,8 @@ import {
     validateDimensions,
     getImageOrientation,
     nextImageVariantFilename,
-    formatDuration
+    formatDuration,
+    formatDurationStatistics
 } from "./utils.js";
 
 const imageApis = {
@@ -50,22 +51,29 @@ export async function editImageWithProvider(client, inputFile, prompt, provider)
             : `${dimensions.width}x${dimensions.height}, ${orientation}`;
     console.log(`Editing ${path.basename(resolvedInput)} (${settings}, ${provider})...`);
 
-    const imageResult = await imageApis[provider].generateImage(client, {
-        prompt,
-        imageFiles: [resolvedInput],
-        ...dimensions,
-        orientation
-    });
-    if (!Buffer.isBuffer(imageResult?.buffer)) {
-        throw new Error(`No image returned for edit: ${resolvedInput}`);
-    }
+    const editStartedAt = Date.now();
+    try {
+        const imageResult = await imageApis[provider].generateImage(client, {
+            prompt,
+            imageFiles: [resolvedInput],
+            ...dimensions,
+            orientation
+        });
+        if (!Buffer.isBuffer(imageResult?.buffer)) {
+            throw new Error(`No image returned for edit: ${resolvedInput}`);
+        }
 
-    const outputBase = nextImageVariantFilename(resolvedInput, CONFIG.imageFormat);
-    const actualFormat = detectImageFormat(imageResult.buffer, imageResult.mimeType);
-    const outputFile = filenameForActualFormat(outputBase, actualFormat, false);
-    fs.writeFileSync(outputFile, imageResult.buffer);
-    console.log(`Saved ${outputFile} (${actualFormat.toUpperCase()})`);
-    return outputFile;
+        const outputBase = nextImageVariantFilename(resolvedInput, CONFIG.imageFormat);
+        const actualFormat = detectImageFormat(imageResult.buffer, imageResult.mimeType);
+        const outputFile = filenameForActualFormat(outputBase, actualFormat, false);
+        fs.writeFileSync(outputFile, imageResult.buffer);
+        console.log(`Saved ${outputFile} (${actualFormat.toUpperCase()})`);
+        console.log(`Image edit completed in ${formatDuration(Date.now() - editStartedAt)}.`);
+        return outputFile;
+    } catch (error) {
+        console.log(`Image edit failed after ${formatDuration(Date.now() - editStartedAt)}.`);
+        throw error;
+    }
 }
 
 export async function editAllImagesInFolder(client, folder, prompt, provider) {
@@ -87,11 +95,15 @@ export async function editAllImagesInFolder(client, folder, prompt, provider) {
 
     console.log(`Editing ${inputFiles.length} image(s) in ${resolvedFolder} with ${provider}...`);
     const failures = [];
+    const editDurations = [];
+    const batchStartedAt = Date.now();
 
     for (const [index, inputFile] of inputFiles.entries()) {
         console.log(`\n[${index + 1}/${inputFiles.length}] ${path.basename(inputFile)}`);
+        const editStartedAt = Date.now();
         try {
             await editImageWithProvider(client, inputFile, prompt, provider);
+            editDurations.push(Date.now() - editStartedAt);
         } catch (error) {
             failures.push({ inputFile, error });
             console.error(`Failed ${path.basename(inputFile)}: ${error.message}`);
@@ -100,6 +112,8 @@ export async function editAllImagesInFolder(client, folder, prompt, provider) {
 
     const succeeded = inputFiles.length - failures.length;
     console.log(`\nBatch edit completed: ${succeeded} succeeded, ${failures.length} failed.`);
+    console.log(`Batch image editing time: ${formatDuration(Date.now() - batchStartedAt)}.`);
+    console.log(formatDurationStatistics("Image editing", editDurations));
     if (failures.length > 0) {
         throw new Error(`Batch edit had ${failures.length} failure(s); see the per-image errors above.`);
     }
@@ -149,6 +163,8 @@ export async function generateImage(
         console.log(`Skipping existing image: ${existingFile}`);
         return existingFile;
     }
+
+    const generationStartedAt = Date.now();
 
     const { width, height } = getImageDimensions(
         orientation,
@@ -256,6 +272,7 @@ export async function generateImage(
                 } catch (fallbackError) {
                     if (!imageApis[activeProvider].isModerationError(fallbackError)) throw fallbackError;
                     console.warn(`Skipping ${path.basename(outputFile)}: moderation rejected fallback provider ${activeProvider}.`);
+                    console.log(`Image generation attempt took ${formatDuration(Date.now() - generationStartedAt)}.`);
                     return null;
                 }
             } else {
@@ -264,6 +281,7 @@ export async function generateImage(
                     `moderation rejected all ${maxRetries + 1} attempts.`
                 );
 
+                console.log(`Image generation attempt took ${formatDuration(Date.now() - generationStartedAt)}.`);
                 return null;
             }
         }
@@ -306,6 +324,9 @@ export async function generateImage(
     console.log(
         `Saved ${actualOutputFile} (${actualFormat.toUpperCase()})`
     );
+    console.log(
+        `${path.basename(actualOutputFile)} generated in ${formatDuration(Date.now() - generationStartedAt)}.`
+    );
 
     return actualOutputFile;
 }
@@ -345,7 +366,7 @@ export async function generateSeries(
 
         if (startIndex === -1) {
             console.log("\nAll images have already been generated.");
-            console.log("Image generation duration statistics unavailable: no new images were generated.");
+            console.log(formatDurationStatistics("Image generation", []));
             return;
         }
 
@@ -421,20 +442,12 @@ export async function generateSeries(
             image.continuity_hint
         );
 
-        const imageDuration = Date.now() - imageStartedAt;
         if (willSkipExisting) {
             console.log(
                 `Image ${image.number}: skipped existing file (no generation time recorded).`
             );
         } else if (savedFile) {
-            generatedImageDurations.push(imageDuration);
-            console.log(
-                `Image ${image.number} generated in ${formatDuration(imageDuration)}.`
-            );
-        } else {
-            console.log(
-                `Image ${image.number} produced no output after ${formatDuration(imageDuration)}.`
-            );
+            generatedImageDurations.push(Date.now() - imageStartedAt);
         }
 
         // Only advance continuity when an image exists. A moderation skip
@@ -444,22 +457,7 @@ export async function generateSeries(
         }
     }
 
-    if (generatedImageDurations.length > 0) {
-        const sortedDurations = [...generatedImageDurations].sort((a, b) => a - b);
-        const middle = Math.floor(sortedDurations.length / 2);
-        const median = sortedDurations.length % 2 === 0
-            ? (sortedDurations[middle - 1] + sortedDurations[middle]) / 2
-            : sortedDurations[middle];
-
-        console.log(
-            `Image generation durations (${generatedImageDurations.length} images): ` +
-            `min ${formatDuration(sortedDurations[0])}, ` +
-            `median ${formatDuration(median)}, ` +
-            `max ${formatDuration(sortedDurations[sortedDurations.length - 1])}.`
-        );
-    } else {
-        console.log("Image generation duration statistics unavailable: no new images were generated.");
-    }
+    console.log(formatDurationStatistics("Image generation", generatedImageDurations));
 
     console.log("\nGeneration completed.");
 }
@@ -528,7 +526,9 @@ export async function rerenderSingleImage(
     console.log(`Output: ${path.basename(outputFile)}`);
 
     const references = referenceImagesFor(image, seriesDir, seriesConfig, previousImageFile);
-    await generateImage(
+    const existingRerender = findExistingImageFile(outputFile);
+    const rerenderStartedAt = Date.now();
+    const generatedFile = await generateImage(
         client,
         image.prompt,
         image.orientation,
@@ -543,4 +543,10 @@ export async function rerenderSingleImage(
     );
 
     console.log("\nRe-render completed.");
+    const generated = Boolean(generatedFile) &&
+        (!existingRerender || CONFIG.overwriteImages);
+    return {
+        generated,
+        durationMs: generated ? Date.now() - rerenderStartedAt : null
+    };
 }

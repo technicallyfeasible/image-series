@@ -10,6 +10,7 @@ import {
     editImageWithProvider,
     editAllImagesInFolder
 } from "./generator.js";
+import { formatDuration, formatDurationStatistics } from "./utils.js";
 
 function parseEditOptions(args) {
     const options = {};
@@ -75,7 +76,9 @@ async function runEditMode(args) {
     if (imageFolder) {
         await editAllImagesInFolder(imageClient, imageFolder, prompt, provider);
     } else {
+        const editStartedAt = Date.now();
         await editImageWithProvider(imageClient, imageFile, prompt, provider);
+        console.log(formatDurationStatistics("Image editing", [Date.now() - editStartedAt]));
     }
 }
 
@@ -293,8 +296,10 @@ async function main() {
         : null;
 
     if (rerenderNumbers !== null) {
+        const rerenderDurations = [];
+        const rerenderBatchStartedAt = Date.now();
         for (const imageNumber of rerenderNumbers) {
-            await rerenderSingleImage(
+            const result = await rerenderSingleImage(
                 imageClient,
                 seriesDir,
                 plan,
@@ -302,7 +307,11 @@ async function main() {
                 imageNumber,
                 referenceImage
             );
+            if (result.generated) rerenderDurations.push(result.durationMs);
         }
+
+        console.log(`Rerender batch time: ${formatDuration(Date.now() - rerenderBatchStartedAt)}.`);
+        console.log(formatDurationStatistics("Image rerendering", rerenderDurations));
 
         return;
     }

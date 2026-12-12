@@ -291,6 +291,26 @@ export function formatDuration(milliseconds) {
     return `${hours}h ${remainingMinutes}m ${seconds.toFixed(1)}s`;
 }
 
+export function formatDurationStatistics(label, durations, unit = "images") {
+    if (durations.length === 0) {
+        return `${label} duration statistics unavailable: no new ${unit} were completed.`;
+    }
+
+    const sorted = [...durations].sort((a, b) => a - b);
+    const middle = Math.floor(sorted.length / 2);
+    const median = sorted.length % 2 === 0
+        ? (sorted[middle - 1] + sorted[middle]) / 2
+        : sorted[middle];
+    const countUnit = sorted.length === 1
+        ? unit.replace(/s$/, "")
+        : unit;
+
+    return `${label} durations (${sorted.length} ${countUnit}): ` +
+        `min ${formatDuration(sorted[0])}, ` +
+        `median ${formatDuration(median)}, ` +
+        `max ${formatDuration(sorted[sorted.length - 1])}.`;
+}
+
 // Look for the same image basename using all supported image extensions.
 // This lets resume and continuity work when a provider returns a format
 // different from IMAGE_FORMAT.
