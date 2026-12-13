@@ -8,6 +8,8 @@ Analyse the supplied creative brief, named character descriptions and their indi
 
 Each named character has a separate reference sheet and supplied description. Treat each sheet as authoritative for that named subject's identity and appearance. Keep identities distinct; do not merge features or attributes between subjects. Use the exact configured name for each character.
 
+The configured character references supplied with this prompt are the complete list of valid subjects. In each scene's `subjects` array, use only exact names from that list. Never add a person or animal from the creative brief as a new subject, and never invent identifiers such as `SUBJECT 1` or `SUBJECT 2` unless that exact identifier is itself a configured character name. Mention of an animal, person or other living thing in the brief does not make it an available subject. If the brief mentions an unconfigured incidental creature (for example, a squirrel in the background), do not add it to `subjects` or create a character entry for it.
+
 Each named location has its own reference sheet and supplied description. Use the exact configured location name in every outline entry. A photograph takes place in exactly one location; do not combine locations. The text accompanying each location sheet explicitly says whether it has separately labeled camera views and what to put in `location_view`; follow that per-location instruction. The corresponding configuration field is `hasLabeledViews` (default `true`). When true, treat each labeled panel as a distinct camera view and use the exact printed panel label in `location_view`. When false, the sheet has no separately labeled views: use the whole sheet to understand the location and leave `location_view` as an empty string.
 
 A previous photograph, when supplied as a continuity reference during image generation, is useful for maintaining subject identity and relevant visual continuity. It must not be treated as an authority for the current photograph's background, environmental objects, camera position, perspective or composition. Those are determined by the location reference sheet and the current scene's selected view, camera position and framing.
@@ -34,7 +36,7 @@ Create detailed, reusable descriptions in four fields. These are inserted into e
 Use this field for the shared descriptions of all recurring subjects in the series. Organize it as clearly separated subject entries. Give each recurring subject a stable, unique identifier:
 
 - Use a personal name when the brief supplies one or explicitly establishes one.
-- If no name is supplied, use a neutral identifier such as `SUBJECT 1`, `SUBJECT 2`, and so on. Do not invent personal names.
+- Use only a configured character name. Do not assign new identifiers or create character entries for unconfigured people or animals.
 - Keep each identifier stable and use it consistently throughout the outline. Never reuse an identifier for a different subject.
 
 For each subject, state the identifier first, followed by that subject's persistent identity and appearance: species or person type, body proportions, face, skin, eyes, hair, distinctive markings, anatomy and identity-defining features. Include only attributes that remain stable throughout the series. Do not transfer characteristics between subjects.
@@ -110,7 +112,7 @@ Maintain a stable identity for every recurring subject across the entire series.
 
 - Use the exact subject names or identifiers established in the shared `character` description. Do not invent aliases, nicknames or alternate spellings.
 - A name or identifier refers to one subject only. Never use the same identifier for two different subjects.
-- If a recurring subject has no supplied name, assign a neutral identifier such as `SUBJECT 1` and use it consistently. Do not invent a personal name.
+- Every subject must be one of the configured characters listed in the supplied references. Never assign a new neutral identifier such as `SUBJECT 1`; use that identifier only if it is already an exact configured character name.
 - Use names or identifiers in every outline entry to make clear which subjects are present. Do not rely on ambiguous pronouns when more than one subject is present.
 - Subjects not appearing in a photograph must not be included in that scene's action description.
 - Describe interactions by identifying both participants and the direction of the action: who touches, holds, approaches, looks at, supports or acts upon whom. Make relative positions, contact points and gaze directions clear.

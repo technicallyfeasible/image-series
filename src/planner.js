@@ -318,6 +318,12 @@ async function createSeriesOutline(
     characters,
     locations
 ) {
+    // Restrict the structured response itself to configured characters. Prompt
+    // guidance alone is not enough to prevent invented subject identifiers.
+    const outlineSchema = structuredClone(OUTLINE_SCHEMA);
+    outlineSchema.properties.images.items.properties.subjects.items.enum =
+        characters.map(character => character.name);
+
     return createStructuredResponse(
         client,
         [
@@ -332,6 +338,10 @@ async function createSeriesOutline(
                         type: "input_text",
                         text: `CREATIVE BRIEF:\n${brief}`
                     },
+                    {
+                        type: "input_text",
+                        text: `AVAILABLE SUBJECTS (the complete allowed list):\n${characters.map(character => `- ${character.name}`).join("\n")}\n\nEvery image's subjects array must contain only exact names from this list. Do not create identifiers such as SUBJECT 1 for any person or animal mentioned in the brief unless that exact identifier is listed here.`
+                    },
                     ...characters.flatMap(character => ([
                         { type: "input_text", text: `CHARACTER REFERENCE: ${character.name}\nDESCRIPTION: ${character.description}` },
                         { type: "input_image", image_url: character.image, detail: "high" }
@@ -343,7 +353,7 @@ async function createSeriesOutline(
                 ]
             }
         ],
-        OUTLINE_SCHEMA,
+        outlineSchema,
         "photo_series_outline"
     );
 }
