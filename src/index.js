@@ -256,7 +256,12 @@ async function main() {
                         baseURL: CONFIG.grokApiBaseUrl,
                         timeout: 900_000
                     })
-                    : new OpenAI({ apiKey: CONFIG.apiKey });
+                    : new OpenAI({
+                        apiKey: CONFIG.apiKey,
+                        // Large structured outlines can take several minutes.
+                        // Match the Grok planner's 15-minute request budget.
+                        timeout: 900_000
+                    });
             })();
 
         plan = await createSeriesPlan(

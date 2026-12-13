@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import Handlebars from "handlebars";
 
 import { CONFIG } from "./config.js";
 import * as openaiApi from "./openai.js";
@@ -32,6 +33,42 @@ const LOCATION_NO_VIEWS_PROMPT_FILE = path.join(
     PROMPTS_DIR,
     "location-no-views-prompt.md"
 );
+const OUTLINE_INPUT_TEMPLATE_FILE = path.join(
+    PROMPTS_DIR,
+    "series-outline-input.hbs"
+);
+const PROMPT_BATCH_INPUT_TEMPLATE_FILE = path.join(
+    PROMPTS_DIR,
+    "prompt-batch-input.hbs"
+);
+const FINAL_IMAGE_PROMPT_TEMPLATE_FILE = path.join(
+    PROMPTS_DIR,
+    "final-image-prompt.hbs"
+);
+const finalImagePromptTemplate = Handlebars.compile(
+    readText(FINAL_IMAGE_PROMPT_TEMPLATE_FILE),
+    { noEscape: true }
+);
+
+function renderMultimodalPrompt(templateFile, values) {
+    const content = [];
+    const handlebars = Handlebars.create();
+    handlebars.registerHelper("inputText", function (options) {
+        const text = options.fn(this).trim();
+        if (text) content.push({ type: "input_text", text });
+        return "";
+    });
+    handlebars.registerHelper("inputImage", function (image, options) {
+        if (typeof image !== "string" || !image) {
+            throw new Error("Prompt template image reference is missing.");
+        }
+        content.push({ type: "input_image", image_url: image, detail: "high" });
+        return "";
+    });
+
+    handlebars.compile(readText(templateFile), { noEscape: true })(values);
+    return content;
+}
 
 const OUTLINE_SCHEMA = {
     type: "object",
@@ -246,13 +283,13 @@ function validateOutline(outline, characterNames, locationsByName) {
 }
 
 function assembleFinalPrompt(seriesDescription, scenePrompt) {
-    return [
-        `CHARACTER DESCRIPTION\n${seriesDescription.character}`,
-        `LOCATION DESCRIPTION\n${seriesDescription.location}`,
-        `SCENE, ACTION AND COMPOSITION\n${scenePrompt}`,
-        `PHOTOGRAPHIC STYLE\n${seriesDescription.visual_style}`,
-        `GENERAL CONTINUITY REQUIREMENTS\n${seriesDescription.continuity_rules}`
-    ].join("\n\n");
+    return finalImagePromptTemplate({
+        characterDescription: seriesDescription.character,
+        locationDescription: seriesDescription.location,
+        scenePrompt,
+        photographicStyle: seriesDescription.visual_style,
+        continuityRequirements: seriesDescription.continuity_rules
+    }).trim();
 }
 
 function validateBatch(batchResult, expectedImages) {
@@ -329,28 +366,12 @@ async function createSeriesOutline(
         [
             {
                 role: "user",
-                content: [
-                    {
-                        type: "input_text",
-                        text: outlinePrompt
-                    },
-                    {
-                        type: "input_text",
-                        text: `CREATIVE BRIEF:\n${brief}`
-                    },
-                    {
-                        type: "input_text",
-                        text: `AVAILABLE SUBJECTS (the complete allowed list):\n${characters.map(character => `- ${character.name}`).join("\n")}\n\nEvery image's subjects array must contain only exact names from this list. Do not create identifiers such as SUBJECT 1 for any person or animal mentioned in the brief unless that exact identifier is listed here.`
-                    },
-                    ...characters.flatMap(character => ([
-                        { type: "input_text", text: `CHARACTER REFERENCE: ${character.name}\nDESCRIPTION: ${character.description}` },
-                        { type: "input_image", image_url: character.image, detail: "high" }
-                    ])),
-                    ...locations.flatMap(location => ([
-                        { type: "input_text", text: `LOCATION REFERENCE: ${location.name}\nDESCRIPTION: ${location.description}\n${location.viewPrompt}` },
-                        { type: "input_image", image_url: location.image, detail: "high" }
-                    ]))
-                ]
+                content: renderMultimodalPrompt(OUTLINE_INPUT_TEMPLATE_FILE, {
+                    outlinePrompt,
+                    brief,
+                    characters,
+                    locations
+                })
             }
         ],
         outlineSchema,
@@ -367,38 +388,17 @@ async function createPromptBatch(
     characters,
     locations
 ) {
-    const content = [
-        {
-            type: "input_text",
-            text: batchPrompt
-        },
-        {
-            type: "input_text",
-            text: `SHARED SERIES DESCRIPTION:\n${JSON.stringify(outline.series_description, null, 2)}`
-        },
-        {
-            type: "input_text",
-            text: `COMPLETE CHRONOLOGICAL OUTLINE:\n${JSON.stringify(outline.images, null, 2)}`
-        },
-        {
-            type: "input_text",
-            text: previousImage
-                ? `SCENE IMMEDIATELY BEFORE THIS BATCH:\n${JSON.stringify(previousImage, null, 2)}`
-                : "This is the first batch; there is no preceding scene."
-        },
-        {
-            type: "input_text",
-            text: `SCENES TO EXPAND IN THIS BATCH:\n${JSON.stringify(batch, null, 2)}`
-        },
-        ...characters.flatMap(character => ([
-            { type: "input_text", text: `CHARACTER REFERENCE FOR ${character.name}: ${character.description}` },
-            { type: "input_image", image_url: character.image, detail: "high" }
-        ])),
-        ...locations.flatMap(location => ([
-            { type: "input_text", text: `LOCATION REFERENCE FOR ${location.name}: ${location.description}\n${location.viewPrompt}` },
-            { type: "input_image", image_url: location.image, detail: "high" }
-        ]))
-    ];
+    const content = renderMultimodalPrompt(PROMPT_BATCH_INPUT_TEMPLATE_FILE, {
+        batchPrompt,
+        seriesDescription: JSON.stringify(outline.series_description, null, 2),
+        chronologicalOutline: JSON.stringify(outline.images, null, 2),
+        previousScene: previousImage
+            ? JSON.stringify(previousImage, null, 2)
+            : "",
+        batchScenes: JSON.stringify(batch, null, 2),
+        characters,
+        locations
+    });
 
     return createStructuredResponse(
         client,

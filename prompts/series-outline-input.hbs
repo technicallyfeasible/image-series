@@ -1,0 +1,30 @@
+{{#inputText}}
+{{{outlinePrompt}}}
+{{/inputText}}
+{{#inputText}}
+CREATIVE BRIEF:
+{{{brief}}}
+{{/inputText}}
+{{#inputText}}
+AVAILABLE SUBJECTS (the complete allowed list):
+{{#each characters}}
+- {{name}}
+{{/each}}
+
+Every image's subjects array must contain only exact names from this list. Do not create identifiers such as SUBJECT 1 for any person or animal mentioned in the brief unless that exact identifier is listed here.
+{{/inputText}}
+{{#each characters}}
+{{#inputText}}
+CHARACTER REFERENCE: {{name}}
+DESCRIPTION: {{{description}}}
+{{/inputText}}
+{{#inputImage image}}{{/inputImage}}
+{{/each}}
+{{#each locations}}
+{{#inputText}}
+LOCATION REFERENCE: {{name}}
+DESCRIPTION: {{{description}}}
+{{{viewPrompt}}}
+{{/inputText}}
+{{#inputImage image}}{{/inputImage}}
+{{/each}}

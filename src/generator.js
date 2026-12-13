@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
+import Handlebars from "handlebars";
 
-import { CONFIG } from "./config.js";
+import { CONFIG, projectRoot } from "./config.js";
 import * as openaiImageApi from "./openai.js";
 import * as grokImageApi from "./grok.js";
 import * as byteplusImageApi from "./byteplus.js";
@@ -25,6 +26,12 @@ const imageApis = {
     grok: grokImageApi,
     byteplus: byteplusImageApi
 };
+
+const promptTemplatesDir = path.join(projectRoot, "prompts");
+const imageGenerationPromptTemplate = Handlebars.compile(
+    readText(path.join(promptTemplatesDir, "image-generation.hbs")),
+    { noEscape: true }
+);
 
 export async function editImageWithProvider(client, inputFile, prompt, provider) {
     const resolvedInput = path.resolve(inputFile);
@@ -201,10 +208,8 @@ export async function generateImage(
             `${subjectReferenceMap.length + 1}. previous photograph (continuity reference)`
         );
     }
-    let finalPrompt = prompt;
-
-    finalPrompt += `\n\nREFERENCE IMAGE ORDER\n${subjectReferenceMap.join("\n")}\nMatch each character sheet to the exact named subject in this scene. The ${locationName} location reference follows all character sheets.`;
-
+    let continuityPrompt = "";
+    let normalizedContinuityHint = "";
     if (previousImageFile) {
         if (!fs.existsSync(previousImageFile)) {
             throw new Error(
@@ -213,18 +218,20 @@ export async function generateImage(
         }
 
         imageFiles.push(previousImageFile);
-        finalPrompt += `\nThe final attached image is reference image ${imageFiles.length}, counting from 1 in the REFERENCE IMAGE ORDER above. It is the previous photograph and is for subject continuity only.`;
-
-        const continuityPrompt = readText(
-            CONFIG.continuityPromptFile
-        );
-
-        finalPrompt += `\n\n${continuityPrompt}`;
-
         if (typeof continuityHint === "string" && continuityHint.trim()) {
-            finalPrompt += `\n\nIMAGE-SPECIFIC CONTINUITY GUIDANCE\n${continuityHint}`;
+            normalizedContinuityHint = continuityHint.trim();
         }
+        continuityPrompt = readText(CONFIG.continuityPromptFile);
     }
+
+    const finalPrompt = imageGenerationPromptTemplate({
+        scenePrompt: prompt,
+        referenceImageOrder: subjectReferenceMap.join("\n"),
+        locationName,
+        continuityPrompt,
+        continuityHint: normalizedContinuityHint,
+        previousImageNumber: previousImageFile ? imageFiles.length : ""
+    }).trim();
 
     const maxRetries = CONFIG.moderationErrorRetries;
     let imageResult = null;

@@ -1,7 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
+import Handlebars from "handlebars";
 
-import { CONFIG } from "./config.js";
+import { CONFIG, projectRoot } from "./config.js";
+import { readText } from "./utils.js";
 
 const MIME_TYPES = {
     ".png": "image/png",
@@ -9,6 +11,11 @@ const MIME_TYPES = {
     ".jpeg": "image/jpeg",
     ".webp": "image/webp"
 };
+
+const byteplusImageGuidanceTemplate = Handlebars.compile(
+    readText(path.join(projectRoot, "prompts", "byteplus-image-guidance.hbs")),
+    { noEscape: true }
+);
 
 function imageDataUrl(filename) {
     if (!fs.existsSync(filename)) throw new Error(`Reference image not found: ${filename}`);
@@ -38,9 +45,16 @@ function createApiError(status, payload) {
 export async function generateImage(_client, { prompt, imageFiles, orientation }) {
     if (!CONFIG.byteplusApiKey) throw new Error("BYTEPLUS_API_KEY is missing.");
     const images = imageFiles.map(imageDataUrl);
+    const promptWithOutputGuidance = [
+        prompt,
+        byteplusImageGuidanceTemplate({
+            orientation,
+            aspectRatio: outputAspectRatio(orientation)
+        })
+    ].join("\n\n");
     const payload = {
         model: CONFIG.byteplusImageModel,
-        prompt: `${prompt}\n\nOutput orientation: ${orientation}, ${outputAspectRatio(orientation)} aspect ratio.`,
+        prompt: promptWithOutputGuidance,
         image: images,
         size: CONFIG.byteplusImageResolution,
         watermark: false,

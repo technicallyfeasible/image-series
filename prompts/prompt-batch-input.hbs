@@ -1,0 +1,36 @@
+{{#inputText}}
+{{{batchPrompt}}}
+{{/inputText}}
+{{#inputText}}
+SHARED SERIES DESCRIPTION:
+{{{seriesDescription}}}
+{{/inputText}}
+{{#inputText}}
+COMPLETE CHRONOLOGICAL OUTLINE:
+{{{chronologicalOutline}}}
+{{/inputText}}
+{{#inputText}}
+{{#if previousScene}}
+SCENE IMMEDIATELY BEFORE THIS BATCH:
+{{{previousScene}}}
+{{else}}
+This is the first batch; there is no preceding scene.
+{{/if}}
+{{/inputText}}
+{{#inputText}}
+SCENES TO EXPAND IN THIS BATCH:
+{{{batchScenes}}}
+{{/inputText}}
+{{#each characters}}
+{{#inputText}}
+CHARACTER REFERENCE FOR {{name}}: {{{description}}}
+{{/inputText}}
+{{#inputImage image}}{{/inputImage}}
+{{/each}}
+{{#each locations}}
+{{#inputText}}
+LOCATION REFERENCE FOR {{name}}: {{{description}}}
+{{{viewPrompt}}}
+{{/inputText}}
+{{#inputImage image}}{{/inputImage}}
+{{/each}}

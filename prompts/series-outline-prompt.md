@@ -59,7 +59,7 @@ Describe persistent photographic style, image quality, colour treatment and gene
 
 ### continuity_rules
 
-Describe only invariant visual rules that apply to every photograph: character identity, stable physical appearance, fixed room layout, permanent furniture placement and consistent photographic treatment.
+Describe only invariant visual rules that apply to every photograph: character identity, stable physical appearance, fixed room layout and consistent photographic treatment. Do not turn the continuity rules into a second per-scene inventory of furniture or props. Specific environmental objects and their visible positions belong in each scene's view-specific description. If an invariant object must be mentioned in continuity rules, keep that mention brief and make clear it is the same object referenced by the scene description, not another instance.
 
 Do not include the story's action sequence, garment-removal sequence, object movements, initial or final states, future events, planned actions or instructions about what happens later. Avoid chronological language such as "initially", "then", "after", "later", "eventually", "until", "before she", "once she", "before he", "once he", "before they", "once they", "will" or "remains there afterward".
 

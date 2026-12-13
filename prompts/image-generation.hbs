@@ -1,0 +1,19 @@
+{{{scenePrompt}}}
+
+REFERENCE IMAGE ORDER
+{{{referenceImageOrder}}}
+Match each character sheet to the exact named subject in this scene. Character sheets are authoritative for each subject's identity and persistent appearance. Apply appearance changes only when the current scene prompt or its image-specific continuity guidance explicitly specifies them. The {{locationName}} location reference follows all character sheets.
+
+ENVIRONMENT OBJECT COUNT AND PLACEMENT
+Treat repeated mentions of a physical location object in the scene description, general continuity requirements, and location reference sheet as references to the same object. Combine those descriptions into one instance. Do not create another copy because the same object is described in more than one section or appears in multiple panels of the location sheet. Unless the current scene explicitly calls for multiple instances, depict each identifiable fixed or movable environmental object no more than once. The current scene's camera position, framing, and view-specific location description determine that object's visible position; general continuity describes persistence and layout, not an additional placement.
+{{#if previousImageNumber}}
+
+The final attached image is reference image {{previousImageNumber}}, counting from 1 in the REFERENCE IMAGE ORDER above. It is a secondary aid for recognizing subjects only. The character sheets remain authoritative for identity and persistent appearance; do not copy appearance errors from this previous photograph or infer an unstated appearance change from it.
+
+{{{continuityPrompt}}}
+{{#if continuityHint}}
+
+IMAGE-SPECIFIC CONTINUITY GUIDANCE
+{{{continuityHint}}}
+{{/if}}
+{{/if}}
