@@ -1,0 +1,11 @@
+Animate the scene shown in the starting photograph, which is pinned as the first frame (reference image <IMAGE_0>). Keep the composition, camera position, framing, lighting, location, and the identities and appearance of all subjects consistent with that photograph. Use each character sheet as an authoritative identity reference:{{#each characterReferences}}
+<IMAGE_{{index}}> is the character sheet for {{name}}.{{/each}}
+
+At the beginning of the video, the scene is in this state: {{stateBefore}}
+Show the following action unfolding naturally and clearly: {{action}}
+By the end of the video, the scene has reached this state: {{stateAfter}}
+{{#if additionalPrompt}}
+Additional direction: {{additionalPrompt}}
+{{/if}}
+
+Create one continuous, physically plausible shot. Preserve the starting image's visual style and avoid cuts, sudden scene changes, or introducing unmentioned people or objects.

@@ -131,6 +131,16 @@ Renders the listed image numbers from the existing `series-prompts.json`. Unless
 
 `--rerender` implicitly uses the existing plan. Image numbers must be positive, unique, and comma-separated. `--plan-only` cannot be combined with `--use-existing-plan` or `--rerender`.
 
+### Animate selected images
+
+```sh
+npm run generate -- ./my-series/series.json --animate 2,5 --prompt "Keep the camera still and use gentle, natural movement."
+```
+
+Creates a video for each listed image using the existing plan and the image as the pinned first frame. The scene's `state_before`, `action`, and `state_after` guide the beginning, motion, and ending of the clip. Character sheets for the scene's subjects are sent as additional references. `--prompt` is optional and adds direction for the movement. Videos are saved as numbered MP4 files beside the series images; existing videos receive a numbered suffix unless `OVERWRITE_IMAGES=true`.
+
+`--animate` implicitly uses the existing plan. Image numbers must be positive, unique, and comma-separated. The source image must already exist. `--animate` cannot be combined with `--rerender`, `--use-existing-plan`, or `--plan-only`.
+
 ### Use a fixed continuity reference
 
 ```sh
@@ -148,8 +158,14 @@ All settings are optional unless noted. Defaults are defined in `src/config.js`.
 | `OPENAI_API_KEY` | unset | Required when `PLANNER_API=openai`, or when `IMAGE_API=openai` / `MODERATION_FALLBACK=openai`. |
 | `PLANNER_API` | `openai` | Planner provider: `openai` or `grok`. |
 | `IMAGE_API` | `openai` | Image provider: `openai`, `grok`, or `byteplus`. |
-| `GROK_API_KEY` | unset | Required when `PLANNER_API=grok`, `IMAGE_API=grok`, or `MODERATION_FALLBACK=grok`. |
-| `GROK_API_BASE_URL` | `https://api.x.ai/v1` | Grok API base URL, used by the planner. |
+| `GROK_API_KEY` | unset | Required when `PLANNER_API=grok`, `IMAGE_API=grok`, `VIDEO_API=grok`, or `MODERATION_FALLBACK=grok`. |
+| `GROK_API_BASE_URL` | `https://api.x.ai/v1` | Grok API base URL, used by the planner and video generation. |
+| `VIDEO_API` | `grok` | Video provider used by `--animate`; currently supports `grok`. |
+| `GROK_VIDEO_MODEL` | `grok-imagine-video-1.5` | Grok video model used by `--animate`. |
+| `GROK_VIDEO_DURATION` | `8` | Video duration in seconds, from 1 to 15. |
+| `GROK_VIDEO_RESOLUTION` | `720p` | Grok reference-to-video resolution: `480p` or `720p`. |
+| `GROK_VIDEO_POLL_INTERVAL_MS` | `5000` | Delay between checks while Grok renders a video; minimum 250 ms. |
+| `GROK_VIDEO_TIMEOUT_MS` | `900000` | Maximum wait time for each video request and download. |
 | `OPENAI_PLANNER_MODEL` | `gpt-6.1-terra` | OpenAI model used to create the outline and prompts. |
 | `OPENAI_PLANNER_EFFORT` | Provider default | Optional OpenAI reasoning effort. Supported values depend on the selected model (for example, `low`, `medium`, `high`, `xhigh`, or `max`). |
 | `GROK_PLANNER_MODEL` | `grok-4.7` | Grok model used to create the outline and prompts. |
@@ -157,7 +173,6 @@ All settings are optional unless noted. Defaults are defined in `src/config.js`.
 | `BYTEPLUS_API_KEY` | unset | Required when `IMAGE_API=byteplus` or `MODERATION_FALLBACK=byteplus`. |
 | `BYTEPLUS_ENDPOINT` | `https://ark.ap-southeast.bytepluses.com/api/v3/images/generations` | ModelArk image generation endpoint. |
 | `BYTEPLUS_IMAGE_MODEL` | `dola-seedream-5-0-pro-260628` | BytePlus ModelArk image model or endpoint ID. |
-| `BYTEPLUS_IMAGE_RESOLUTION` | `2K` | BytePlus image resolution: `1K`, `1.5K`, or `2K`. |
 | `MODERATION_FALLBACK` | unset | Optional alternate image provider (`openai`, `grok`, or `byteplus`) used after the primary provider exhausts moderation retries. Must differ from `IMAGE_API`. |
 | `OPENAI_IMAGE_MODEL` | `gpt-image-2.6-sunburst` | OpenAI image model. |
 | `OPENAI_IMAGE_QUALITY` | `high` | OpenAI image quality. |
@@ -168,7 +183,7 @@ All settings are optional unless noted. Defaults are defined in `src/config.js`.
 | `GROK_IMAGE_MODEL` | `grok-imagine-image-2.0` | Grok image model. |
 | `GROK_IMAGE_RESOLUTION` | `1.5k` | Grok resolution: `1k`, `1.5k`, or `2k`. |
 | `GROK_IMAGE_QUALITY` | `auto` | Grok quality: `low`, `medium`, or `auto`. |
-| `IMAGE_LONG_EDGE` | `2560` | Long edge in pixels for OpenAI images. Dimensions are derived from the aspect ratio and validated before generation. |
+| `IMAGE_LONG_EDGE` | `2560` | Long edge in pixels for OpenAI and BytePlus images. Dimensions are derived from the aspect ratio and validated before generation. |
 | `IMAGE_ASPECT_RATIO` | `16:9` | Image aspect ratio; orientation in the plan determines landscape vs portrait. |
 | `OVERWRITE_IMAGES` | `false` | Set to `true` to replace canonical output images. |
 | `MODERATION_ERROR_RETRIES` | `1` | Additional attempts after a provider reports a moderation rejection. |
@@ -183,5 +198,6 @@ Image generation attaches one character sheet per listed subject, the selected l
 - `series-outline.json` - shared series description and chronological scene outline.
 - `series-prompts.json` - final prompt and scene metadata for each image.
 - `<series-folder> 001.jpeg`, `<series-folder> 002.jpeg`, etc. - generated images, using the actual returned format extension.
+- `<series-folder> 001.mp4`, `<series-folder> 002.mp4`, etc. - generated animations when `--animate` is used.
 
 Both JSON files are written beside the series configuration. The outline and prompt plan are reused when present. The prompt templates used by the planner are in `prompts/`.

@@ -36,6 +36,27 @@ if (!["openai", "grok"].includes(plannerApi)) {
     );
 }
 
+const videoApi = (process.env.VIDEO_API || "grok").trim().toLowerCase();
+if (videoApi !== "grok") {
+    throw new Error(`Invalid VIDEO_API: ${videoApi}. Supported value: grok.`);
+}
+const grokVideoDuration = getNumber("GROK_VIDEO_DURATION", 8);
+if (!Number.isInteger(grokVideoDuration) || grokVideoDuration < 1 || grokVideoDuration > 15) {
+    throw new Error("Invalid GROK_VIDEO_DURATION: expected an integer from 1 to 15.");
+}
+const grokVideoResolution = (process.env.GROK_VIDEO_RESOLUTION || "720p").trim().toLowerCase();
+if (!["480p", "720p"].includes(grokVideoResolution)) {
+    throw new Error("Invalid GROK_VIDEO_RESOLUTION: supported values are 480p and 720p for reference-to-video.");
+}
+const grokVideoPollIntervalMs = getNumber("GROK_VIDEO_POLL_INTERVAL_MS", 5000);
+if (!Number.isInteger(grokVideoPollIntervalMs) || grokVideoPollIntervalMs < 250) {
+    throw new Error("Invalid GROK_VIDEO_POLL_INTERVAL_MS: expected an integer of at least 250.");
+}
+const grokVideoTimeoutMs = getNumber("GROK_VIDEO_TIMEOUT_MS", 900000);
+if (!Number.isInteger(grokVideoTimeoutMs) || grokVideoTimeoutMs < 1000) {
+    throw new Error("Invalid GROK_VIDEO_TIMEOUT_MS: expected an integer of at least 1000.");
+}
+
 const openaiPlannerEffort = (process.env.OPENAI_PLANNER_EFFORT || "")
     .trim().toLowerCase();
 if (
@@ -141,15 +162,6 @@ if (!["low", "medium", "auto"].includes(grokImageQuality)) {
     );
 }
 
-const byteplusImageResolution =
-    (process.env.BYTEPLUS_IMAGE_RESOLUTION || "2k").trim().toLowerCase();
-if (!["1k", "1.5k", "2k"].includes(byteplusImageResolution)) {
-    throw new Error(
-        `Invalid BYTEPLUS_IMAGE_RESOLUTION: ${byteplusImageResolution}. ` +
-        "Supported values: 1k, 1.5k, 2k."
-    );
-}
-
 export const CONFIG = {
     // OpenAI credentials are shared by OpenAI planning and image generation.
     apiKey: process.env.OPENAI_API_KEY,
@@ -163,6 +175,14 @@ export const CONFIG = {
     grokPlannerEffort,
     grokApiBaseUrl:
         process.env.GROK_API_BASE_URL || "https://api.x.ai/v1",
+
+    videoApi,
+    grokVideoModel: process.env.GROK_VIDEO_MODEL || "grok-imagine-video-1.5",
+    grokVideoDuration,
+    grokVideoResolution,
+    grokVideoPollIntervalMs,
+    grokVideoTimeoutMs,
+    videoPromptFile: path.join(projectRoot, "prompts", "video-generation.hbs"),
 
     // OpenAI image settings.
     imageModel:
@@ -183,7 +203,6 @@ export const CONFIG = {
         "https://ark.ap-southeast.bytepluses.com/api/v3/images/generations",
     byteplusImageModel:
         process.env.BYTEPLUS_IMAGE_MODEL || "dola-seedream-5-0-pro-260628",
-    byteplusImageResolution: byteplusImageResolution.toUpperCase(),
 
     openaiImageQuality,
 

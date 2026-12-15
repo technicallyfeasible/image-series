@@ -3,7 +3,7 @@ import path from "node:path";
 import Handlebars from "handlebars";
 
 import { CONFIG, projectRoot } from "./config.js";
-import { readText } from "./utils.js";
+import { getImageDimensions, readText } from "./utils.js";
 
 const MIME_TYPES = {
     ".png": "image/png",
@@ -42,8 +42,11 @@ function createApiError(status, payload) {
     return error;
 }
 
-export async function generateImage(_client, { prompt, imageFiles, orientation }) {
+export async function generateImage(_client, { prompt, imageFiles, orientation, width, height }) {
     if (!CONFIG.byteplusApiKey) throw new Error("BYTEPLUS_API_KEY is missing.");
+    const dimensions = Number.isInteger(width) && Number.isInteger(height)
+        ? { width, height }
+        : getImageDimensions(orientation, CONFIG.imageLongEdge, CONFIG.aspectRatio);
     const images = imageFiles.map(imageDataUrl);
     const promptWithOutputGuidance = [
         prompt,
@@ -56,7 +59,7 @@ export async function generateImage(_client, { prompt, imageFiles, orientation }
         model: CONFIG.byteplusImageModel,
         prompt: promptWithOutputGuidance,
         image: images,
-        size: CONFIG.byteplusImageResolution,
+        size: `${dimensions.width}x${dimensions.height}`,
         watermark: false,
         response_format: "b64_json",
         output_format: CONFIG.imageFormat.toLowerCase() === "png" ? "png" : "jpeg"

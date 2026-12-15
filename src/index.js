@@ -7,6 +7,7 @@ import { createSeriesPlan } from "./planner.js";
 import {
     generateSeries,
     rerenderSingleImage,
+    animateSingleImage,
     editImageWithProvider,
     editAllImagesInFolder
 } from "./generator.js";
@@ -93,7 +94,7 @@ async function main() {
     if (!configArgument || configArgument.startsWith("--")) {
         throw new Error(
             "Usage: node src/index.js <series.json> " +
-            "[--plan-only] [--use-existing-plan] [--rerender N] [--reference IMAGE]\n" +
+            "[--plan-only] [--use-existing-plan] [--rerender N] [--animate N] [--prompt TEXT] [--reference IMAGE]\n" +
             "       node src/index.js --edit <image> --api=<openai|grok|byteplus> --prompt <text>\n" +
             "       node src/index.js --edit-all <folder> --api=<openai|grok|byteplus> --prompt <text>"
         );
@@ -189,9 +190,47 @@ async function main() {
         rerenderNumbers.sort((a, b) => a - b);
     }
 
+    const animateIndex = args.indexOf("--animate");
+    let animateNumbers = null;
+    if (animateIndex !== -1) {
+        const value = args[animateIndex + 1];
+        if (!value || value.startsWith("--")) {
+            throw new Error("--animate requires one or more comma-separated image numbers.");
+        }
+        animateNumbers = value.split(",").map(item => {
+            const number = Number(item.trim());
+            if (!Number.isInteger(number) || number < 1) {
+                throw new Error(`Invalid image number in --animate: ${item}`);
+            }
+            return number;
+        });
+        if (new Set(animateNumbers).size !== animateNumbers.length) {
+            throw new Error("--animate contains duplicate image numbers.");
+        }
+        animateNumbers.sort((a, b) => a - b);
+    }
+
+    const promptIndex = args.indexOf("--prompt");
+    let animationPrompt = "";
+    if (promptIndex !== -1) {
+        animationPrompt = args[promptIndex + 1];
+        if (!animationPrompt || animationPrompt.startsWith("--") || !animationPrompt.trim()) {
+            throw new Error("--prompt requires non-empty additional animation direction.");
+        }
+    }
+    if (animationPrompt && animateNumbers === null) {
+        throw new Error("--prompt is only supported with --animate.");
+    }
+    if (rerenderNumbers !== null && animateNumbers !== null) {
+        throw new Error("Use either --rerender or --animate, not both.");
+    }
+
     const referenceIndex = args.indexOf("--reference");
     let referenceImage = null;
     if (referenceIndex !== -1) {
+        if (animateNumbers !== null) {
+            throw new Error("--reference is not used with --animate; animation uses each selected image as its starting frame.");
+        }
         const value = args[referenceIndex + 1];
         if (!value || value.startsWith("--")) {
             throw new Error("--reference requires a path to an image file.");
@@ -217,12 +256,12 @@ async function main() {
         );
     }
 
-    if (planOnly && rerenderNumbers !== null) {
-        throw new Error("--plan-only and --rerender cannot be combined.");
+    if (planOnly && (rerenderNumbers !== null || animateNumbers !== null)) {
+        throw new Error("--plan-only cannot be combined with --rerender or --animate.");
     }
 
-    if (useExistingPlan && rerenderNumbers !== null) {
-        throw new Error("--use-existing-plan is implicit with --rerender.");
+    if (useExistingPlan && (rerenderNumbers !== null || animateNumbers !== null)) {
+        throw new Error("--use-existing-plan is implicit with --rerender or --animate.");
     }
 
     console.log(`Planner API provider: ${CONFIG.plannerApi}`);
@@ -231,8 +270,8 @@ async function main() {
     const planPath = path.join(seriesDir, CONFIG.planFile);
     let plan;
 
-    // Rerendering always uses the existing plan.
-    if (useExistingPlan || rerenderNumbers !== null) {
+    // Rerendering and animation always use the existing plan.
+    if (useExistingPlan || rerenderNumbers !== null || animateNumbers !== null) {
         if (!fs.existsSync(planPath)) {
             throw new Error(`Existing plan not found: ${planPath}`);
         }
@@ -277,26 +316,28 @@ async function main() {
         return;
     }
 
-    if (CONFIG.imageApi === "grok" && !CONFIG.grokApiKey) {
+    if (animateNumbers === null && CONFIG.imageApi === "grok" && !CONFIG.grokApiKey) {
         throw new Error("GROK_API_KEY is missing (required by IMAGE_API=grok).");
     }
-    if (CONFIG.imageApi === "byteplus" && !CONFIG.byteplusApiKey) {
+    if (animateNumbers === null && CONFIG.imageApi === "byteplus" && !CONFIG.byteplusApiKey) {
         throw new Error("BYTEPLUS_API_KEY is missing (required by IMAGE_API=byteplus).");
     }
     if (
+        animateNumbers === null &&
         (CONFIG.imageApi === "openai" || CONFIG.moderationFallback === "openai") &&
         !CONFIG.apiKey
     ) {
         throw new Error("OPENAI_API_KEY is missing (required by the OpenAI image provider or moderation fallback).");
     }
-    if (CONFIG.moderationFallback === "grok" && !CONFIG.grokApiKey) {
+    if (animateNumbers === null && CONFIG.moderationFallback === "grok" && !CONFIG.grokApiKey) {
         throw new Error("GROK_API_KEY is missing (required by MODERATION_FALLBACK=grok).");
     }
-    if (CONFIG.moderationFallback === "byteplus" && !CONFIG.byteplusApiKey) {
+    if (animateNumbers === null && CONFIG.moderationFallback === "byteplus" && !CONFIG.byteplusApiKey) {
         throw new Error("BYTEPLUS_API_KEY is missing (required by MODERATION_FALLBACK=byteplus).");
     }
 
-    const imageClient = CONFIG.imageApi === "openai" || CONFIG.moderationFallback === "openai"
+    const imageClient = animateNumbers === null &&
+        (CONFIG.imageApi === "openai" || CONFIG.moderationFallback === "openai")
         ? new OpenAI({ apiKey: CONFIG.apiKey })
         : null;
 
@@ -318,6 +359,27 @@ async function main() {
         console.log(`Rerender batch time: ${formatDuration(Date.now() - rerenderBatchStartedAt)}.`);
         console.log(formatDurationStatistics("Image rerendering", rerenderDurations));
 
+        return;
+    }
+
+    if (animateNumbers !== null) {
+        if (CONFIG.videoApi === "grok" && !CONFIG.grokApiKey) {
+            throw new Error("GROK_API_KEY is missing (required by VIDEO_API=grok).");
+        }
+        const animationDurations = [];
+        const batchStartedAt = Date.now();
+        for (const imageNumber of animateNumbers) {
+            const result = await animateSingleImage(
+                seriesDir,
+                plan,
+                seriesConfig,
+                imageNumber,
+                animationPrompt
+            );
+            animationDurations.push(result.durationMs);
+        }
+        console.log(`Animation batch time: ${formatDuration(Date.now() - batchStartedAt)}.`);
+        console.log(formatDurationStatistics("Video animation", animationDurations, "videos"));
         return;
     }
 
