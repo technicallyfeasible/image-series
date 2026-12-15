@@ -5,7 +5,7 @@ import { toFile } from "openai";
 import { CONFIG } from "./config.js";
 
 export async function createPlannerResponse(client, input, schema, schemaName) {
-    return client.responses.create({
+    const response = await client.responses.create({
         model: CONFIG.plannerModel,
         input,
         ...(CONFIG.openaiPlannerEffort && {
@@ -20,6 +20,11 @@ export async function createPlannerResponse(client, input, schema, schemaName) {
             }
         }
     });
+
+    return {
+        ...response,
+        costUsd: null
+    };
 }
 
 // OpenAI's Images API uses multipart uploads. Assign MIME types explicitly
@@ -81,7 +86,8 @@ export async function generateImage(client, {
 
     return {
         buffer: Buffer.from(imageData, "base64"),
-        mimeType: null
+        mimeType: null,
+        costUsd: null
     };
 }
 

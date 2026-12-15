@@ -1,0 +1,11 @@
+Create one continuous video transition between the two pinned frames. The starting frame is the previous photograph, reference image <IMAGE_0>. The ending frame is pinned to the current photograph and must arrive at that exact image. Both photographs show the same location and camera view, so preserve the scene layout and make the change between them feel natural. Use each character sheet as an authoritative identity reference:{{#each characterReferences}}
+<IMAGE_{{index}}> is the character sheet for {{name}}.{{/each}}
+
+At the beginning, the scene is in this state: {{stateBefore}}
+Show the following action unfolding naturally and clearly: {{action}}
+By the end, the scene has reached this state: {{stateAfter}}
+{{#if additionalPrompt}}
+Additional direction: {{additionalPrompt}}
+{{/if}}
+
+Preserve the characters' identities and visual style. Avoid cuts, sudden scene changes, or introducing unmentioned people or objects.

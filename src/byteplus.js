@@ -76,12 +76,12 @@ export async function generateImage(_client, { prompt, imageFiles, orientation, 
     if (!response.ok) throw createApiError(response.status, result);
     const image = result?.data?.[0];
     if (image?.b64_json) {
-        return { buffer: Buffer.from(image.b64_json, "base64"), mimeType: image.output_format ? `image/${image.output_format}` : null };
+        return { buffer: Buffer.from(image.b64_json, "base64"), mimeType: image.output_format ? `image/${image.output_format}` : null, costUsd: null };
     }
     if (image?.url) {
         const download = await fetch(image.url);
         if (!download.ok) throw new Error(`Could not download BytePlus image: HTTP ${download.status}.`);
-        return { buffer: Buffer.from(await download.arrayBuffer()), mimeType: download.headers.get("content-type") || null };
+        return { buffer: Buffer.from(await download.arrayBuffer()), mimeType: download.headers.get("content-type") || null, costUsd: null };
     }
     throw new Error(`BytePlus ModelArk returned no image data: ${JSON.stringify(result)}`);
 }

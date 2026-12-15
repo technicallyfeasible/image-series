@@ -6,6 +6,7 @@ import Handlebars from "handlebars";
 import { CONFIG } from "./config.js";
 import * as openaiApi from "./openai.js";
 import * as grokApi from "./grok.js";
+import { recordApiCost } from "./costs.js";
 import {
     readText,
     readImageDataUrl,
@@ -170,6 +171,10 @@ async function createStructuredResponse(client, input, schema, schemaName) {
         schema,
         schemaName
     );
+    const stage = schemaName === "photo_series_outline"
+        ? "Series outline"
+        : "Prompt batch";
+    recordApiCost(`${stage} (${CONFIG.plannerApi})`, response.costUsd);
 
     if (!response.output_text) {
         throw new Error(`The planner returned no output for ${schemaName}.`);

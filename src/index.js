@@ -12,6 +12,7 @@ import {
     editAllImagesInFolder
 } from "./generator.js";
 import { formatDuration, formatDurationStatistics } from "./utils.js";
+import { printCostSummary } from "./costs.js";
 
 function parseEditOptions(args) {
     const options = {};
@@ -94,7 +95,7 @@ async function main() {
     if (!configArgument || configArgument.startsWith("--")) {
         throw new Error(
             "Usage: node src/index.js <series.json> " +
-            "[--plan-only] [--use-existing-plan] [--rerender N] [--animate N] [--prompt TEXT] [--reference IMAGE]\n" +
+            "[--plan-only] [--use-existing-plan] [--rerender N] [--animate N] [--prompt TEXT] [--duration SECONDS] [--reference IMAGE]\n" +
             "       node src/index.js --edit <image> --api=<openai|grok|byteplus> --prompt <text>\n" +
             "       node src/index.js --edit-all <folder> --api=<openai|grok|byteplus> --prompt <text>"
         );
@@ -220,6 +221,20 @@ async function main() {
     }
     if (animationPrompt && animateNumbers === null) {
         throw new Error("--prompt is only supported with --animate.");
+    }
+
+    const durationIndex = args.indexOf("--duration");
+    let animationDuration = null;
+    if (durationIndex !== -1) {
+        const value = args[durationIndex + 1];
+        const duration = Number(value);
+        if (!value || value.startsWith("--") || !Number.isInteger(duration) || duration < 1 || duration > 15) {
+            throw new Error("--duration requires an integer number of seconds from 1 to 15.");
+        }
+        if (animateNumbers === null) {
+            throw new Error("--duration is only supported with --animate.");
+        }
+        animationDuration = duration;
     }
     if (rerenderNumbers !== null && animateNumbers !== null) {
         throw new Error("Use either --rerender or --animate, not both.");
@@ -374,7 +389,8 @@ async function main() {
                 plan,
                 seriesConfig,
                 imageNumber,
-                animationPrompt
+                animationPrompt,
+                animationDuration
             );
             animationDurations.push(result.durationMs);
         }
@@ -393,7 +409,10 @@ async function main() {
     );
 }
 
-main().catch(error => {
+main().then(() => {
+    printCostSummary();
+}).catch(error => {
+    printCostSummary();
     console.error("\nERROR:", error);
     process.exitCode = 1;
 });

@@ -2,6 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { CONFIG } from "./config.js";
+import { costUsdFromResponse } from "./costs.js";
+import { formatDuration } from "./utils.js";
 
 function validatePlannerImages(input) {
     for (const message of input) {
@@ -82,7 +84,8 @@ export async function createPlannerResponse(client, input, schema, schemaName) {
 
     return {
         ...completedResponse,
-        output_text: outputText
+        output_text: outputText,
+        costUsd: costUsdFromResponse(completedResponse)
     };
 }
 
@@ -154,11 +157,11 @@ function loadImageDataUrl(filename) {
     return `data:${mimeType};base64,${base64}`;
 }
 
-function createApiError(status, payload) {
+function createApiError(status, payload, api = "image") {
     const message =
         payload?.error?.message ||
         payload?.message ||
-        `Grok image API request failed with HTTP ${status}.`;
+        `Grok ${api} API request failed with HTTP ${status}.`;
 
     const error = new Error(message);
     error.status = status;
@@ -219,7 +222,8 @@ export async function generateImage(_client, {
     if (image?.b64_json) {
         return {
             buffer: Buffer.from(image.b64_json, "base64"),
-            mimeType: image.mime_type || image.mimeType || null
+            mimeType: image.mime_type || image.mimeType || null,
+            costUsd: costUsdFromResponse(result)
         };
     }
 
@@ -237,13 +241,92 @@ export async function generateImage(_client, {
             buffer: Buffer.from(await imageResponse.arrayBuffer()),
             mimeType: imageResponse.headers.get("content-type") ||
                 image.mime_type ||
-                null
+                null,
+            costUsd: costUsdFromResponse(result)
         };
     }
 
     throw new Error(
         `Grok returned no image data: ${JSON.stringify(result)}`
     );
+}
+
+export async function generateVideo(_client, {
+    prompt,
+    imageFile,
+    lastFrameFile = null,
+    characterFiles = [],
+    duration
+}) {
+    if (!CONFIG.grokApiKey) {
+        throw new Error("GROK_API_KEY is missing (required by VIDEO_API=grok).");
+    }
+
+    const headers = {
+        Authorization: `Bearer ${CONFIG.grokApiKey}`,
+        "Content-Type": "application/json"
+    };
+    const baseUrl = CONFIG.grokApiBaseUrl.replace(/\/$/, "");
+    const payload = {
+        model: CONFIG.grokVideoModel,
+        prompt,
+        image: { url: loadImageDataUrl(imageFile) },
+        ...(lastFrameFile ? { last_frame: { url: loadImageDataUrl(lastFrameFile) } } : {}),
+        ...(characterFiles.length
+            ? { reference_images: characterFiles.map(filename => ({ url: loadImageDataUrl(filename) })) }
+            : {}),
+        duration: duration ?? CONFIG.grokVideoDuration,
+        resolution: CONFIG.grokVideoResolution
+    };
+    const startResponse = await fetch(`${baseUrl}/videos/generations`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(CONFIG.grokVideoTimeoutMs)
+    });
+    const startPayload = await startResponse.json().catch(() => null);
+    if (!startResponse.ok) throw createApiError(startResponse.status, startPayload, "video");
+    if (!startPayload?.request_id) {
+        throw new Error("Grok video API did not return a request_id.");
+    }
+
+    const deadline = Date.now() + CONFIG.grokVideoTimeoutMs;
+    while (Date.now() < deadline) {
+        await new Promise(resolve => setTimeout(resolve, CONFIG.grokVideoPollIntervalMs));
+        const statusResponse = await fetch(
+            `${baseUrl}/videos/${encodeURIComponent(startPayload.request_id)}`,
+            {
+                headers: { Authorization: headers.Authorization },
+                signal: AbortSignal.timeout(CONFIG.grokVideoTimeoutMs)
+            }
+        );
+        const statusPayload = await statusResponse.json().catch(() => null);
+        if (!statusResponse.ok) throw createApiError(statusResponse.status, statusPayload, "video");
+        if (statusPayload?.status === "failed") {
+            throw createApiError(500, statusPayload, "video");
+        }
+        if (statusPayload?.status === "done") {
+            if (!statusPayload.video?.url) {
+                throw new Error("Grok video API completed without a video URL.");
+            }
+            const videoResponse = await fetch(statusPayload.video.url, {
+                signal: AbortSignal.timeout(CONFIG.grokVideoTimeoutMs)
+            });
+            if (!videoResponse.ok) {
+                throw new Error(`Could not download generated video (${videoResponse.status}).`);
+            }
+            return {
+                buffer: Buffer.from(await videoResponse.arrayBuffer()),
+                costUsd: costUsdFromResponse(statusPayload) ?? costUsdFromResponse(startPayload)
+            };
+        }
+        console.log(
+            `Video generation status: ${statusPayload?.status || "pending"}` +
+            `${statusPayload?.progress !== undefined ? ` (${statusPayload.progress}%)` : ""}`
+        );
+    }
+
+    throw new Error(`Grok video generation timed out after ${formatDuration(CONFIG.grokVideoTimeoutMs)}.`);
 }
 
 export function isModerationError(error) {

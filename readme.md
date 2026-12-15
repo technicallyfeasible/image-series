@@ -134,10 +134,10 @@ Renders the listed image numbers from the existing `series-prompts.json`. Unless
 ### Animate selected images
 
 ```sh
-npm run generate -- ./my-series/series.json --animate 2,5 --prompt "Keep the camera still and use gentle, natural movement."
+npm run generate -- ./my-series/series.json --animate 2,5 --duration 6 --prompt "Keep the camera still and use gentle, natural movement."
 ```
 
-Creates a video for each listed image using the existing plan and the image as the pinned first frame. The scene's `state_before`, `action`, and `state_after` guide the beginning, motion, and ending of the clip. Character sheets for the scene's subjects are sent as additional references. `--prompt` is optional and adds direction for the movement. Videos are saved as numbered MP4 files beside the series images; existing videos receive a numbered suffix unless `OVERWRITE_IMAGES=true`.
+Creates a video for each listed image using the existing plan. When the immediately preceding scene has a generated image, matches both `location` and `location_view`, and has the same planned `orientation`, that previous image is pinned as the first frame and the selected image is pinned as the last frame. A dedicated transition prompt guides the change. Otherwise, the selected image is used as the first frame, as in regular image-to-video generation. The scene's `state_before`, `action`, and `state_after` guide the beginning, motion, and ending of the clip. Character sheets for the scene's subjects are sent as additional references. `--prompt` is optional and adds direction for the movement. `--duration <seconds>` optionally overrides `GROK_VIDEO_DURATION` for the run; it must be an integer from 1 to 15. Videos are saved as numbered MP4 files beside the series images; existing videos receive a numbered suffix unless `OVERWRITE_IMAGES=true`.
 
 `--animate` implicitly uses the existing plan. Image numbers must be positive, unique, and comma-separated. The source image must already exist. `--animate` cannot be combined with `--rerender`, `--use-existing-plan`, or `--plan-only`.
 

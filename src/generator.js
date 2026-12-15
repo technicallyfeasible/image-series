@@ -4,12 +4,12 @@ import Handlebars from "handlebars";
 
 import { CONFIG, projectRoot } from "./config.js";
 import * as openaiImageApi from "./openai.js";
-import * as grokImageApi from "./grok.js";
+import * as grokApi from "./grok.js";
 import * as byteplusImageApi from "./byteplus.js";
+import { costUsdFromResponse, recordApiCost } from "./costs.js";
 
 import {
     readText,
-    readImageDataUrl,
     outputFilename,
     rerenderOutputFilename,
     findExistingImageFile,
@@ -24,9 +24,27 @@ import { saveImageOutput } from "./image-output.js";
 
 const imageApis = {
     openai: openaiImageApi,
-    grok: grokImageApi,
+    grok: grokApi,
     byteplus: byteplusImageApi
 };
+
+const videoApis = {
+    grok: grokApi
+};
+
+async function generateImageWithCost(provider, client, request, label) {
+    try {
+        const result = await imageApis[provider].generateImage(client, request);
+        recordApiCost(`${label} (${provider})`, result?.costUsd);
+        return result;
+    } catch (error) {
+        recordApiCost(
+            `${label} (${provider})`,
+            costUsdFromResponse(error.response?.data)
+        );
+        throw error;
+    }
+}
 
 const promptTemplatesDir = path.join(projectRoot, "prompts");
 const imageGenerationPromptTemplate = Handlebars.compile(
@@ -35,6 +53,10 @@ const imageGenerationPromptTemplate = Handlebars.compile(
 );
 const videoGenerationPromptTemplate = Handlebars.compile(
     readText(CONFIG.videoPromptFile),
+    { noEscape: true }
+);
+const videoTransitionPromptTemplate = Handlebars.compile(
+    readText(CONFIG.videoTransitionPromptFile),
     { noEscape: true }
 );
 
@@ -64,12 +86,12 @@ export async function editImageWithProvider(client, inputFile, prompt, provider)
 
     const editStartedAt = Date.now();
     try {
-        const imageResult = await imageApis[provider].generateImage(client, {
+        const imageResult = await generateImageWithCost(provider, client, {
             prompt,
             imageFiles: [resolvedInput],
             ...dimensions,
             orientation
-        });
+        }, `Image edit ${path.basename(resolvedInput)}`);
         if (!Buffer.isBuffer(imageResult?.buffer)) {
             throw new Error(`No image returned for edit: ${resolvedInput}`);
         }
@@ -250,13 +272,13 @@ export async function generateImage(
                 );
             }
 
-            imageResult = await imageApis[activeProvider].generateImage(client, {
+            imageResult = await generateImageWithCost(activeProvider, client, {
                 prompt: finalPrompt,
                 imageFiles,
                 width,
                 height,
                 orientation
-            });
+            }, `Image ${path.basename(outputFile)}`);
 
             break;
         } catch (error) {
@@ -275,13 +297,13 @@ export async function generateImage(
                     `Moderation rejected ${CONFIG.imageApi}; retrying with ${activeProvider}.`
                 );
                 try {
-                    imageResult = await imageApis[activeProvider].generateImage(client, {
+                    imageResult = await generateImageWithCost(activeProvider, client, {
                         prompt: finalPrompt,
                         imageFiles,
                         width,
                         height,
                         orientation
-                    });
+                    }, `Image ${path.basename(outputFile)}`);
                 } catch (fallbackError) {
                     if (!imageApis[activeProvider].isModerationError(fallbackError)) throw fallbackError;
                     console.warn(`Skipping ${path.basename(outputFile)}: moderation rejected fallback provider ${activeProvider}.`);
@@ -568,65 +590,30 @@ function videoOutputFilename(seriesDir, imageNumber) {
     return `${base}_${suffix}.mp4`;
 }
 
-async function grokVideoRequest({ prompt, imageFile, characterFiles }) {
-    if (!CONFIG.grokApiKey) throw new Error("GROK_API_KEY is missing (required by VIDEO_API=grok).");
-    const headers = {
-        Authorization: `Bearer ${CONFIG.grokApiKey}`,
-        "Content-Type": "application/json"
-    };
-    const references = characterFiles.map(filename => ({ url: readImageDataUrl(filename) }));
-    const baseUrl = CONFIG.grokApiBaseUrl.replace(/\/$/, "");
-    const startResponse = await fetch(`${baseUrl}/videos/generations`, {
-        method: "POST",
-        headers,
-        body: JSON.stringify({
-            model: CONFIG.grokVideoModel,
-            prompt,
-            image: { url: readImageDataUrl(imageFile) },
-            ...(references.length ? { reference_images: references } : {}),
-            duration: CONFIG.grokVideoDuration,
-            resolution: CONFIG.grokVideoResolution
-        }),
-        signal: AbortSignal.timeout(CONFIG.grokVideoTimeoutMs)
-    });
-    const startPayload = await startResponse.json().catch(() => ({}));
-    if (!startResponse.ok) {
-        throw new Error(`Grok video request failed (${startResponse.status}): ${startPayload.error?.message || JSON.stringify(startPayload)}`);
-    }
-    if (!startPayload.request_id) throw new Error("Grok video API did not return a request_id.");
+export async function animateSingleImage(seriesDir, plan, seriesConfig, imageNumber, additionalPrompt = "", duration = null) {
+    const imageIndex = plan.images.findIndex(item => item.number === imageNumber);
+    if (imageIndex === -1) throw new Error(`Image ${imageNumber} does not exist in the photographic plan.`);
+    const image = plan.images[imageIndex];
+    const currentImageFile = findExistingImageFile(outputFilename(seriesDir, imageNumber, CONFIG.imageFormat));
+    if (!currentImageFile) throw new Error(`Source image for image ${imageNumber} not found in ${seriesDir}. Generate it before animating.`);
 
-    const deadline = Date.now() + CONFIG.grokVideoTimeoutMs;
-    while (Date.now() < deadline) {
-        await new Promise(resolve => setTimeout(resolve, CONFIG.grokVideoPollIntervalMs));
-        const statusResponse = await fetch(`${baseUrl}/videos/${encodeURIComponent(startPayload.request_id)}`, {
-            headers: { Authorization: headers.Authorization },
-            signal: AbortSignal.timeout(CONFIG.grokVideoTimeoutMs)
-        });
-        const statusPayload = await statusResponse.json().catch(() => ({}));
-        if (!statusResponse.ok) {
-            throw new Error(`Grok video polling failed (${statusResponse.status}): ${statusPayload.error?.message || JSON.stringify(statusPayload)}`);
-        }
-        if (statusPayload.status === "failed") {
-            throw new Error(`Grok video generation failed: ${statusPayload.error?.message || JSON.stringify(statusPayload)}`);
-        }
-        if (statusPayload.status === "done") {
-            if (!statusPayload.video?.url) throw new Error("Grok video API completed without a video URL.");
-            const videoResponse = await fetch(statusPayload.video.url, {
-                signal: AbortSignal.timeout(CONFIG.grokVideoTimeoutMs)
-            });
-            if (!videoResponse.ok) throw new Error(`Could not download generated video (${videoResponse.status}).`);
-            return Buffer.from(await videoResponse.arrayBuffer());
-        }
-        console.log(`Video generation status: ${statusPayload.status || "pending"}${statusPayload.progress !== undefined ? ` (${statusPayload.progress}%)` : ""}`);
-    }
-    throw new Error(`Grok video generation timed out after ${formatDuration(CONFIG.grokVideoTimeoutMs)}.`);
-}
-
-export async function animateSingleImage(seriesDir, plan, seriesConfig, imageNumber, additionalPrompt = "") {
-    const image = plan.images.find(item => item.number === imageNumber);
-    if (!image) throw new Error(`Image ${imageNumber} does not exist in the photographic plan.`);
-    const sourceFile = findExistingImageFile(outputFilename(seriesDir, imageNumber, CONFIG.imageFormat));
-    if (!sourceFile) throw new Error(`Source image for image ${imageNumber} not found in ${seriesDir}. Generate it before animating.`);
+    const previousImage = imageIndex > 0 ? plan.images[imageIndex - 1] : null;
+    const canTransitionFromPrevious = Boolean(
+        previousImage &&
+        image.location &&
+        previousImage.location === image.location &&
+        typeof image.location_view === "string" &&
+        previousImage.location_view === image.location_view
+    );
+    const candidatePreviousImageFile = canTransitionFromPrevious
+        ? findExistingImageFile(outputFilename(seriesDir, previousImage.number, CONFIG.imageFormat))
+        : null;
+    const isPinnedTransition = Boolean(
+        candidatePreviousImageFile &&
+        previousImage.orientation === image.orientation
+    );
+    const previousImageFile = isPinnedTransition ? candidatePreviousImageFile : null;
+    const startingImageFile = isPinnedTransition ? previousImageFile : currentImageFile;
     if (!Array.isArray(image.subjects)) throw new Error(`Image ${imageNumber} has no subjects in the photographic plan.`);
     for (const field of ["state_before", "action", "state_after"]) {
         if (typeof image[field] !== "string" || !image[field].trim()) {
@@ -647,7 +634,10 @@ export async function animateSingleImage(seriesDir, plan, seriesConfig, imageNum
     if (characterReferences.length > 14) {
         throw new Error(`Image ${imageNumber} has ${characterReferences.length} character references; Grok video supports at most 14.`);
     }
-    const prompt = videoGenerationPromptTemplate({
+    const promptTemplate = isPinnedTransition
+        ? videoTransitionPromptTemplate
+        : videoGenerationPromptTemplate;
+    const prompt = promptTemplate({
         stateBefore: image.state_before || "",
         action: image.action || "",
         stateAfter: image.state_after || "",
@@ -657,15 +647,28 @@ export async function animateSingleImage(seriesDir, plan, seriesConfig, imageNum
     const outputFile = videoOutputFilename(seriesDir, imageNumber);
 
     console.log(`\nAnimating image ${imageNumber}`);
-    console.log(`Starting frame: ${path.basename(sourceFile)}`);
+    console.log(`Starting frame: ${path.basename(startingImageFile)}`);
+    if (isPinnedTransition) console.log(`Ending frame: ${path.basename(currentImageFile)}`);
     console.log(`Output: ${path.basename(outputFile)}`);
     const startedAt = Date.now();
-    const video = await grokVideoRequest({
-        prompt,
-        imageFile: sourceFile,
-        characterFiles: characterReferences.map(reference => reference.filename)
-    });
-    fs.writeFileSync(outputFile, video);
+    let video;
+    try {
+        video = await videoApis[CONFIG.videoApi].generateVideo(null, {
+            prompt,
+            imageFile: startingImageFile,
+            lastFrameFile: isPinnedTransition ? currentImageFile : null,
+            characterFiles: characterReferences.map(reference => reference.filename),
+            duration
+        });
+        recordApiCost(`Video ${imageNumber} (${CONFIG.videoApi})`, video.costUsd);
+    } catch (error) {
+        recordApiCost(
+            `Video ${imageNumber} (${CONFIG.videoApi})`,
+            costUsdFromResponse(error.response?.data)
+        );
+        throw error;
+    }
+    fs.writeFileSync(outputFile, video.buffer);
     console.log(`Saved ${outputFile}`);
     console.log(`Animation completed in ${formatDuration(Date.now() - startedAt)}.`);
     return { outputFile, durationMs: Date.now() - startedAt };

@@ -183,6 +183,7 @@ export const CONFIG = {
     grokVideoPollIntervalMs,
     grokVideoTimeoutMs,
     videoPromptFile: path.join(projectRoot, "prompts", "video-generation.hbs"),
+    videoTransitionPromptFile: path.join(projectRoot, "prompts", "video-transition.hbs"),
 
     // OpenAI image settings.
     imageModel:
