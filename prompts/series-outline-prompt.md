@@ -106,6 +106,8 @@ When multiple similar or repeated objects are visible within a selected view, id
 
 Specify a camera position and crop that preserve the real dimensions of the room, character and furniture. If all described elements cannot fit naturally, omit peripheral elements or choose a tighter composition. Never shrink, stretch, compress or distort the character, furniture or architecture to fit more into the frame.
 
+For every scene where a subject's size relative to the room, architecture, furniture or an interacted object matters, make that scale explicit in the outline's `action` and/or `framing`. Use stated measurements from the brief or location description and calculate useful comparisons where possible. For example, for a 168 cm person standing on the floor in a 2.5 m high room, state that the person is about two-thirds of the floor-to-ceiling height and that roughly 82 cm of vertical clearance remains above their head. For furniture interactions, compare the subject's height, reach or body length with the relevant furniture dimension. Include a concrete visual cue such as the subject's head reaching below a doorway lintel, their seated eye level relative to a chair back, or their body occupying a stated fraction of a bed's length. Do not invent exact measurements; when dimensions are unknown, use a conservative familiar size comparison grounded in the reference. Keep camera and subject at a plausible distance and depth so perspective does not falsely enlarge the subject relative to the room or furniture.
+
 ### Subject identity, naming and interaction continuity
 
 Maintain a stable identity for every recurring subject across the entire series.
