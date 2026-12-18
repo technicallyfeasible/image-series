@@ -155,6 +155,16 @@ async function main() {
         throw new Error("usePreviousImage must be true or false.");
     }
 
+    const orientationChangeBehaviors = ["skip", "include_with_prompt", "include"];
+    if (
+        seriesConfig.orientationChangeBehavior !== undefined &&
+        !orientationChangeBehaviors.includes(seriesConfig.orientationChangeBehavior)
+    ) {
+        throw new Error(
+            `orientationChangeBehavior must be one of: ${orientationChangeBehaviors.join(", ")}.`
+        );
+    }
+
     const args = process.argv.slice(3);
     const planOnly = args.includes("--plan-only");
     const useExistingPlan = args.includes("--use-existing-plan");

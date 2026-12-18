@@ -11,9 +11,19 @@ Treat repeated mentions of a physical location object in the scene description, 
 The final attached image is reference image {{previousImageNumber}}, counting from 1 in the REFERENCE IMAGE ORDER above. It is a secondary aid for recognizing subjects only. The character sheets remain authoritative for identity and persistent appearance; do not copy appearance errors from this previous photograph or infer an unstated appearance change from it.
 
 {{{continuityPrompt}}}
+{{#if landscapeToPortrait}}
+
+ORIENTATION CHANGE
+The continuity reference image is in landscape orientation, but the current image changes to portrait orientation. Do not compress the reference image or objects in it into the portrait format. Recompose the scene naturally for portrait, following the current scene's framing and preserving realistic proportions.
+{{/if}}
+{{#if portraitToLandscape}}
+
+ORIENTATION CHANGE
+The continuity reference image is in portrait orientation, but the current image changes to landscape orientation. Use the location reference for guidance on how to extend the view into a natural landscape composition. Do not stretch or duplicate the reference image; preserve realistic proportions and the established room layout.
+{{/if}}
+{{/if}}
 {{#if continuityHint}}
 
 IMAGE-SPECIFIC CONTINUITY GUIDANCE
 {{{continuityHint}}}
-{{/if}}
 {{/if}}

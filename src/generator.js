@@ -32,6 +32,8 @@ const videoApis = {
     grok: grokApi
 };
 
+const DEFAULT_ORIENTATION_CHANGE_BEHAVIOR = "include_with_prompt";
+
 async function generateImageWithCost(provider, client, request, label) {
     try {
         const result = await imageApis[provider].generateImage(client, request);
@@ -187,7 +189,8 @@ export async function generateImage(
     outputFile,
     previousImageFile = null,
     skipExisting = false,
-    continuityHint = ""
+    continuityHint = "",
+    orientationChange = null
 ) {
     const existingFile = findExistingImageFile(outputFile);
 
@@ -237,6 +240,9 @@ export async function generateImage(
     }
     let continuityPrompt = "";
     let normalizedContinuityHint = "";
+    if (typeof continuityHint === "string" && continuityHint.trim()) {
+        normalizedContinuityHint = continuityHint.trim();
+    }
     if (previousImageFile) {
         if (!fs.existsSync(previousImageFile)) {
             throw new Error(
@@ -245,9 +251,6 @@ export async function generateImage(
         }
 
         imageFiles.push(previousImageFile);
-        if (typeof continuityHint === "string" && continuityHint.trim()) {
-            normalizedContinuityHint = continuityHint.trim();
-        }
         continuityPrompt = readText(CONFIG.continuityPromptFile);
     }
 
@@ -257,6 +260,10 @@ export async function generateImage(
         locationName,
         continuityPrompt,
         continuityHint: normalizedContinuityHint,
+        landscapeToPortrait: orientationChange?.from === "landscape" &&
+            orientationChange?.to === "portrait",
+        portraitToLandscape: orientationChange?.from === "portrait" &&
+            orientationChange?.to === "landscape",
         previousImageNumber: previousImageFile ? imageFiles.length : ""
     }).trim();
 
@@ -371,6 +378,8 @@ export async function generateSeries(
 ) {
     const usePreviousImage = Boolean(referenceImage) ||
         seriesConfig.usePreviousImage === true;
+    const orientationChangeBehavior = seriesConfig.orientationChangeBehavior ||
+        DEFAULT_ORIENTATION_CHANGE_BEHAVIOR;
 
     console.log(`Character sheets: ${seriesConfig.characters.map(character => character.name).join(", ")}`);
     console.log(`Locations: ${seriesConfig.locations.map(location => location.name).join(", ")}`);
@@ -414,6 +423,11 @@ export async function generateSeries(
     // Find the last available image before the start index, regardless
     // of whether it was saved as PNG, JPG, JPEG or WebP.
     let lastAvailableImageFile = referenceImage;
+    // Generated image orientation comes from the prompt plan. Only inspect
+    // dimensions when the user explicitly supplies a separate reference file.
+    let lastAvailableImageOrientation = referenceImage
+        ? getImageOrientation(referenceImage)
+        : null;
 
     if (!referenceImage && usePreviousImage) {
         for (let i = startIndex - 1; i >= 0; i--) {
@@ -427,6 +441,7 @@ export async function generateSeries(
 
             if (existing) {
                 lastAvailableImageFile = existing;
+                lastAvailableImageOrientation = plan.images[i].orientation;
                 break;
             }
         }
@@ -446,13 +461,33 @@ export async function generateSeries(
             `[${image.number}/${plan.images.length}] ${image.scene}`
         );
 
-        if (lastAvailableImageFile) {
+        const orientationChanged = Boolean(
+            lastAvailableImageFile &&
+            lastAvailableImageOrientation !== image.orientation
+        );
+        const previousImageFile = orientationChanged &&
+            orientationChangeBehavior === "skip"
+            ? null
+            : lastAvailableImageFile;
+
+        if (previousImageFile) {
             console.log(
-                `Continuity reference: ${path.basename(lastAvailableImageFile)}`
+                `Continuity reference: ${path.basename(previousImageFile)}`
             );
         }
+        if (orientationChanged && orientationChangeBehavior === "skip") {
+            console.log(
+                `Skipping continuity image: orientation changed from ${lastAvailableImageOrientation} to ${image.orientation}.`
+            );
+        } else if (orientationChanged && orientationChangeBehavior === "include_with_prompt") {
+            console.log("Adding orientation-change guidance for the continuity reference.");
+        }
+        const orientationChange = orientationChanged &&
+            orientationChangeBehavior === "include_with_prompt"
+            ? { from: lastAvailableImageOrientation, to: image.orientation }
+            : null;
 
-        const references = referenceImagesFor(image, seriesDir, seriesConfig, lastAvailableImageFile);
+        const references = referenceImagesFor(image, seriesDir, seriesConfig, previousImageFile);
         const existingOutput = findExistingImageFile(outputFile);
         const willSkipExisting = Boolean(
             existingOutput && (resume || !CONFIG.overwriteImages)
@@ -467,9 +502,10 @@ export async function generateSeries(
             references.locationName,
             references.locationFile,
             outputFile,
-            lastAvailableImageFile,
+            previousImageFile,
             resume,
-            image.continuity_hint
+            image.continuity_hint,
+            orientationChange
         );
 
         if (willSkipExisting) {
@@ -484,6 +520,7 @@ export async function generateSeries(
         // must not replace the last successful reference.
         if (!referenceImage && usePreviousImage && savedFile) {
             lastAvailableImageFile = savedFile;
+            lastAvailableImageOrientation = image.orientation;
         }
     }
 
@@ -514,9 +551,14 @@ export async function rerenderSingleImage(
 
     const usePreviousImage = Boolean(referenceImage) ||
         seriesConfig.usePreviousImage === true;
+    const orientationChangeBehavior = seriesConfig.orientationChangeBehavior ||
+        DEFAULT_ORIENTATION_CHANGE_BEHAVIOR;
 
     // Find the most recent available canonical image preceding this image.
     let previousImageFile = referenceImage;
+    let previousImageOrientation = referenceImage
+        ? getImageOrientation(referenceImage)
+        : null;
 
     if (!referenceImage && usePreviousImage) {
         for (let i = imageIndex - 1; i >= 0; i--) {
@@ -530,10 +572,27 @@ export async function rerenderSingleImage(
 
             if (existing) {
                 previousImageFile = existing;
+                previousImageOrientation = plan.images[i].orientation;
                 break;
             }
         }
     }
+
+    const orientationChanged = Boolean(
+        previousImageFile && previousImageOrientation !== image.orientation
+    );
+    if (orientationChanged && orientationChangeBehavior === "skip") {
+        console.log(
+            `Skipping continuity image: orientation changed from ${previousImageOrientation} to ${image.orientation}.`
+        );
+        previousImageFile = null;
+    } else if (orientationChanged && orientationChangeBehavior === "include_with_prompt") {
+        console.log("Adding orientation-change guidance for the continuity reference.");
+    }
+    const orientationChange = orientationChanged &&
+        orientationChangeBehavior === "include_with_prompt"
+        ? { from: previousImageOrientation, to: image.orientation }
+        : null;
 
     const outputFile = rerenderOutputFilename(
         seriesDir,
@@ -569,7 +628,8 @@ export async function rerenderSingleImage(
         outputFile,
         previousImageFile,
         false,
-        image.continuity_hint
+        image.continuity_hint,
+        orientationChange
     );
 
     console.log("\nRe-render completed.");

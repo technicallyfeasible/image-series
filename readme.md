@@ -67,11 +67,12 @@ Example `my-series/series.json`:
       "description": "A wooden river dock beneath willow trees."
     }
   ],
-  "usePreviousImage": true
+  "usePreviousImage": true,
+  "orientationChangeBehavior": "include_with_prompt"
 }
 ```
 
-`briefFile`, a non-empty `characters` array, and a non-empty `locations` array are required. Each character needs a unique `name`, a `characterSheet` path, and a concise `description`. Each location needs a unique `name`, a `locationSheet` path, and a concise `description`. `hasLabeledViews` is optional and defaults to `true`; set it to `false` when the location sheet has no separately labeled subviews. In that case the outline stores an empty `location_view`, and prompt generation uses the whole sheet as its location reference. Every outline scene selects exactly one configured location, and generation attaches only that location's sheet. Reference images may be PNG, JPG/JPEG, or WebP. `usePreviousImage` is optional and defaults to `false`; when enabled, the previous available image is added as a continuity reference during generation and rerenders. Each outline scene records a `subjects` array of configured character names visible in that photograph.
+`briefFile`, a non-empty `characters` array, and a non-empty `locations` array are required. Each character needs a unique `name`, a `characterSheet` path, and a concise `description`. Each location needs a unique `name`, a `locationSheet` path, and a concise `description`. `hasLabeledViews` is optional and defaults to `true`; set it to `false` when the location sheet has no separately labeled subviews. In that case the outline stores an empty `location_view`, and prompt generation uses the whole sheet as its location reference. Every outline scene selects exactly one configured location, and generation attaches only that location's sheet. Reference images may be PNG, JPG/JPEG, or WebP. `usePreviousImage` is optional and defaults to `false`; when enabled, the latest available image is used as a continuity reference during generation and rerenders. `orientationChangeBehavior` controls what happens when that image's orientation differs from the current scene: `skip` omits it, `include_with_prompt` attaches it and adds direction-specific reframing guidance (the default), and `include` attaches it without extra orientation guidance. The landscape-to-portrait guidance warns against compressing the landscape reference; the portrait-to-landscape guidance asks the model to use the location reference to extend the view. The planner's text continuity hint can still be included when the previous image is skipped. Each outline scene records a `subjects` array of configured character names visible in that photograph.
 
 When `PLANNER_API=grok`, the character and location reference sheets must be PNG or JPG/JPEG; Grok's image-understanding API does not accept WebP input.
 
@@ -147,7 +148,7 @@ Creates a video for each listed image using the existing plan. When the immediat
 npm run generate -- ./my-series/series.json --rerender 2,5 --reference ./references/good-image.png
 ```
 
-`--reference <image-path>` uses that PNG, JPG/JPEG, or WebP as the previous-photograph reference for every generated image in the run. The path is resolved from the current working directory. It overrides `usePreviousImage` and prevents the reference from advancing to newly generated images. It can also be used during normal generation or `--use-existing-plan` runs, not only rerenders. This is useful when you want each scene to retain a consistent reference image rather than inheriting differences from the preceding generated result.
+`--reference <image-path>` uses that PNG, JPG/JPEG, or WebP as the previous-photograph reference. The configured `orientationChangeBehavior` applies when the reference orientation differs from the current scene. The path is resolved from the current working directory. It overrides `usePreviousImage` and prevents the reference from advancing to newly generated images. It can also be used during normal generation or `--use-existing-plan` runs, not only rerenders. This is useful when you want each scene to retain a consistent reference image rather than inheriting differences from the preceding generated result.
 
 ## Environment settings
 
