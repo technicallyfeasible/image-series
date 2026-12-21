@@ -61,6 +61,10 @@ const videoTransitionPromptTemplate = Handlebars.compile(
     readText(CONFIG.videoTransitionPromptFile),
     { noEscape: true }
 );
+const videoEndFramePromptTemplate = Handlebars.compile(
+    readText(CONFIG.videoEndFramePromptFile),
+    { noEscape: true }
+);
 
 export async function editImageWithProvider(client, inputFile, prompt, provider) {
     const resolvedInput = path.resolve(inputFile);
@@ -674,6 +678,7 @@ export async function animateSingleImage(seriesDir, plan, seriesConfig, imageNum
     );
     const previousImageFile = isPinnedTransition ? candidatePreviousImageFile : null;
     const startingImageFile = isPinnedTransition ? previousImageFile : currentImageFile;
+    const isEndFrameOnly = imageIndex === 0 && !isPinnedTransition;
     if (!Array.isArray(image.subjects)) throw new Error(`Image ${imageNumber} has no subjects in the photographic plan.`);
     for (const field of ["state_before", "action", "state_after"]) {
         if (typeof image[field] !== "string" || !image[field].trim()) {
@@ -689,14 +694,16 @@ export async function animateSingleImage(seriesDir, plan, seriesConfig, imageNum
         if (!fs.existsSync(filename) || !fs.statSync(filename).isFile()) {
             throw new Error(`Character sheet not found for ${name}: ${filename}`);
         }
-        return { name, filename, index: index + 1 };
+        return { name, filename, index: index + (isEndFrameOnly ? 0 : 1) };
     });
     if (characterReferences.length > 14) {
         throw new Error(`Image ${imageNumber} has ${characterReferences.length} character references; Grok video supports at most 14.`);
     }
     const promptTemplate = isPinnedTransition
         ? videoTransitionPromptTemplate
-        : videoGenerationPromptTemplate;
+        : isEndFrameOnly
+            ? videoEndFramePromptTemplate
+            : videoGenerationPromptTemplate;
     const prompt = promptTemplate({
         stateBefore: image.state_before || "",
         action: image.action || "",
@@ -707,16 +714,17 @@ export async function animateSingleImage(seriesDir, plan, seriesConfig, imageNum
     const outputFile = videoOutputFilename(seriesDir, imageNumber);
 
     console.log(`\nAnimating image ${imageNumber}`);
-    console.log(`Starting frame: ${path.basename(startingImageFile)}`);
+    if (!isEndFrameOnly) console.log(`Starting frame: ${path.basename(startingImageFile)}`);
     if (isPinnedTransition) console.log(`Ending frame: ${path.basename(currentImageFile)}`);
+    else if (isEndFrameOnly) console.log(`Ending frame: ${path.basename(currentImageFile)}`);
     console.log(`Output: ${path.basename(outputFile)}`);
     const startedAt = Date.now();
     let video;
     try {
         video = await videoApis[CONFIG.videoApi].generateVideo(null, {
             prompt,
-            imageFile: startingImageFile,
-            lastFrameFile: isPinnedTransition ? currentImageFile : null,
+            imageFile: isEndFrameOnly ? null : startingImageFile,
+            lastFrameFile: isPinnedTransition || isEndFrameOnly ? currentImageFile : null,
             characterFiles: characterReferences.map(reference => reference.filename),
             duration
         });

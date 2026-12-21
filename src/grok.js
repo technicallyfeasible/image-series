@@ -270,7 +270,7 @@ export async function generateVideo(_client, {
     const payload = {
         model: CONFIG.grokVideoModel,
         prompt,
-        image: { url: loadImageDataUrl(imageFile) },
+        ...(imageFile ? { image: { url: loadImageDataUrl(imageFile) } } : {}),
         ...(lastFrameFile ? { last_frame: { url: loadImageDataUrl(lastFrameFile) } } : {}),
         ...(characterFiles.length
             ? { reference_images: characterFiles.map(filename => ({ url: loadImageDataUrl(filename) })) }

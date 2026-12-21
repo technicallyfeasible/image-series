@@ -1,0 +1,11 @@
+Create a video that ends on the pinned photograph. The current scene photograph is the exact final frame of the video. Preserve its composition, camera position, framing, lighting, location, and the identities and appearance of all subjects as the action reaches this ending state. Use each character sheet as an authoritative identity reference:{{#each characterReferences}}
+<IMAGE_{{index}}> is the character sheet for {{name}}.{{/each}}
+
+At the beginning, the scene is in this state: {{stateBefore}}
+Show the following action unfolding naturally and clearly: {{action}}
+The video ends with the scene in this state: {{stateAfter}}
+{{#if additionalPrompt}}
+Additional direction: {{additionalPrompt}}
+{{/if}}
+
+Create one continuous, physically plausible shot. Preserve the final photograph's visual style and avoid cuts, sudden scene changes, or introducing unmentioned people or objects.
