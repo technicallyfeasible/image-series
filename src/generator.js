@@ -21,6 +21,7 @@ import {
     formatDurationStatistics
 } from "./utils.js";
 import { saveImageOutput } from "./image-output.js";
+import { judgeImage } from "./quality-gate.js";
 
 const imageApis = {
     openai: openaiImageApi,
@@ -33,6 +34,115 @@ const videoApis = {
 };
 
 const DEFAULT_ORIENTATION_CHANGE_BEHAVIOR = "include_with_prompt";
+
+function promoteQualityCandidate(candidateFile, outputFile) {
+    const parsedOutput = path.parse(outputFile);
+    const extensions = ["png", "jpg", "jpeg", "webp"];
+    for (const extension of extensions) {
+        const existing = path.join(parsedOutput.dir, `${parsedOutput.name}.${extension}`);
+        if (!fs.existsSync(existing)) continue;
+        const suffixPattern = new RegExp(`^${parsedOutput.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}_([0-9]+)\\.(png|jpg|jpeg|webp)$`, "i");
+        const largestSuffix = fs.readdirSync(parsedOutput.dir).reduce((largest, filename) => {
+            const match = filename.match(suffixPattern);
+            return match ? Math.max(largest, Number(match[1])) : largest;
+        }, 1);
+        const variant = path.join(parsedOutput.dir, `${parsedOutput.name}_${largestSuffix + 1}.${extension}`);
+        fs.renameSync(existing, variant);
+        console.log(`Preserved existing image as ${path.basename(variant)}.`);
+    }
+    const candidate = path.parse(candidateFile);
+    const promoted = path.join(parsedOutput.dir, `${parsedOutput.name}${candidate.ext}`);
+    fs.renameSync(candidateFile, promoted);
+    return promoted;
+}
+
+function preserveQualityAlternates(candidateFiles, selectedFile, outputFile) {
+    const preservedFiles = [];
+    for (const candidateFile of candidateFiles) {
+        if (candidateFile === selectedFile || !fs.existsSync(candidateFile)) continue;
+        const candidate = path.parse(candidateFile);
+        const preservedFile = nextImageVariantFilename(outputFile, candidate.ext.slice(1));
+        fs.renameSync(candidateFile, preservedFile);
+        preservedFiles.push(preservedFile);
+    }
+    return preservedFiles;
+}
+
+function preserveUngradedCandidates(candidateFiles, outputFile) {
+    const preservedFiles = [];
+    let hasCanonicalImage = Boolean(findExistingImageFile(outputFile));
+    for (const candidateFile of candidateFiles) {
+        if (!fs.existsSync(candidateFile)) continue;
+        const output = path.parse(outputFile);
+        const candidate = path.parse(candidateFile);
+        const preservedFile = hasCanonicalImage
+            ? nextImageVariantFilename(outputFile, candidate.ext.slice(1))
+            : path.join(output.dir, `${output.name}${candidate.ext}`);
+        fs.renameSync(candidateFile, preservedFile);
+        preservedFiles.push(preservedFile);
+        hasCanonicalImage = true;
+    }
+    return preservedFiles;
+}
+
+async function generateQualityGatedImage(judgeClient, prompt, outputFile, renderCandidate) {
+    if (!CONFIG.qualityGateEnabled) return renderCandidate(outputFile);
+
+    let best = null;
+    const candidates = [];
+    try {
+        for (let attempt = 0; attempt <= CONFIG.qualityGateRetries; attempt++) {
+            const parsed = path.parse(outputFile);
+            const candidateOutput = path.join(
+                parsed.dir,
+                `.${parsed.name}.quality-${process.pid}-${Date.now()}-${attempt}${parsed.ext}`
+            );
+            const candidateFile = await renderCandidate(candidateOutput);
+            if (!candidateFile) continue;
+            candidates.push(candidateFile);
+
+            let judgment;
+            try {
+                judgment = await judgeImage(judgeClient, candidateFile, prompt);
+            } catch (error) {
+                const preservedFiles = preserveUngradedCandidates(candidates, outputFile);
+                error.message = `${error.message} Generated candidate images were preserved without quality review: ${preservedFiles.join(", ")}.`;
+                throw error;
+            }
+            console.log(
+                `Quality ${path.basename(outputFile)} attempt ${attempt + 1}: ` +
+                `${judgment.score}/10, ${judgment.pass ? "PASS" : "FAIL"}. ` +
+                `${judgment.summary}`
+            );
+            if (judgment.majorFlaws.length) {
+                console.log(`Major flaws: ${judgment.majorFlaws.join("; ")}`);
+            }
+            if (!best || judgment.score > best.score) {
+                best = { file: candidateFile, score: judgment.score, pass: judgment.pass };
+            }
+            if (judgment.pass) {
+                best = { file: candidateFile, score: judgment.score, pass: true };
+                break;
+            }
+            if (attempt < CONFIG.qualityGateRetries) {
+                console.log(`Quality check failed; rendering retry ${attempt + 1}/${CONFIG.qualityGateRetries}.`);
+            }
+        }
+        if (!best) return null;
+        const alternates = preserveQualityAlternates(candidates, best.file, outputFile);
+        if (alternates.length) {
+            console.log(`Preserved other quality attempts: ${alternates.map(file => path.basename(file)).join(", ")}.`);
+        }
+        const selected = promoteQualityCandidate(best.file, outputFile);
+        console.log(`Selected quality candidate: ${path.basename(selected)} (${best.score}/10).`);
+        if (!best.pass) console.warn("Quality retries exhausted without a passing image; saved the highest-scoring candidate.");
+        return selected;
+    } finally {
+        for (const candidate of candidates) {
+            if (fs.existsSync(candidate)) fs.unlinkSync(candidate);
+        }
+    }
+}
 
 async function generateImageWithCost(provider, client, request, label) {
     try {
@@ -374,6 +484,7 @@ export async function generateImage(
 
 export async function generateSeries(
     client,
+    qualityClient,
     seriesDir,
     plan,
     seriesConfig,
@@ -497,20 +608,27 @@ export async function generateSeries(
             existingOutput && (resume || !CONFIG.overwriteImages)
         );
         const imageStartedAt = Date.now();
-        const savedFile = await generateImage(
-            client,
-            image.prompt,
-            image.orientation,
-            image.subjects,
-            references.characterFiles,
-            references.locationName,
-            references.locationFile,
-            outputFile,
-            previousImageFile,
-            resume,
-            image.continuity_hint,
-            orientationChange
-        );
+        const savedFile = willSkipExisting
+            ? existingOutput
+            : await generateQualityGatedImage(
+                qualityClient,
+                image.prompt,
+                outputFile,
+                candidateOutput => generateImage(
+                    client,
+                    image.prompt,
+                    image.orientation,
+                    image.subjects,
+                    references.characterFiles,
+                    references.locationName,
+                    references.locationFile,
+                    candidateOutput,
+                    previousImageFile,
+                    resume,
+                    image.continuity_hint,
+                    orientationChange
+                )
+            );
 
         if (willSkipExisting) {
             console.log(
@@ -535,6 +653,7 @@ export async function generateSeries(
 
 export async function rerenderSingleImage(
     client,
+    qualityClient,
     seriesDir,
     plan,
     seriesConfig,
@@ -598,12 +717,14 @@ export async function rerenderSingleImage(
         ? { from: previousImageOrientation, to: image.orientation }
         : null;
 
-    const outputFile = rerenderOutputFilename(
-        seriesDir,
-        imageNumber,
-        CONFIG.imageFormat,
-        CONFIG.overwriteImages
-    );
+    const outputFile = CONFIG.qualityGateEnabled
+        ? outputFilename(seriesDir, imageNumber, CONFIG.imageFormat)
+        : rerenderOutputFilename(
+            seriesDir,
+            imageNumber,
+            CONFIG.imageFormat,
+            CONFIG.overwriteImages
+        );
 
     console.log(`\nRe-rendering image ${imageNumber}`);
     console.log(`Scene: ${image.scene}`);
@@ -621,24 +742,29 @@ export async function rerenderSingleImage(
     const references = referenceImagesFor(image, seriesDir, seriesConfig, previousImageFile);
     const existingRerender = findExistingImageFile(outputFile);
     const rerenderStartedAt = Date.now();
-    const generatedFile = await generateImage(
-        client,
+    const generatedFile = await generateQualityGatedImage(
+        qualityClient,
         image.prompt,
-        image.orientation,
-        image.subjects,
-        references.characterFiles,
-        references.locationName,
-        references.locationFile,
         outputFile,
-        previousImageFile,
-        false,
-        image.continuity_hint,
-        orientationChange
+        candidateOutput => generateImage(
+            client,
+            image.prompt,
+            image.orientation,
+            image.subjects,
+            references.characterFiles,
+            references.locationName,
+            references.locationFile,
+            candidateOutput,
+            previousImageFile,
+            false,
+            image.continuity_hint,
+            orientationChange
+        )
     );
 
     console.log("\nRe-render completed.");
     const generated = Boolean(generatedFile) &&
-        (!existingRerender || CONFIG.overwriteImages);
+        (CONFIG.qualityGateEnabled || !existingRerender || CONFIG.overwriteImages);
     return {
         generated,
         durationMs: generated ? Date.now() - rerenderStartedAt : null

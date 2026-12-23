@@ -96,6 +96,20 @@ if (moderationFallback && moderationFallback === imageApi) {
     throw new Error("MODERATION_FALLBACK must differ from IMAGE_API.");
 }
 
+const qualityGateEnabledSetting = process.env.QUALITY_GATE_ENABLED;
+if (qualityGateEnabledSetting !== undefined && !["true", "false"].includes(qualityGateEnabledSetting.toLowerCase())) {
+    throw new Error("Invalid QUALITY_GATE_ENABLED: expected true or false.");
+}
+const qualityGateEnabled = qualityGateEnabledSetting?.toLowerCase() === "true";
+const qualityGateApi = (process.env.QUALITY_GATE_API || "openai").trim().toLowerCase();
+if (!["openai", "grok", "byteplus"].includes(qualityGateApi)) {
+    throw new Error(`Invalid QUALITY_GATE_API: ${qualityGateApi}. Supported values: openai, grok, byteplus.`);
+}
+const qualityGateRetries = getNumber("QUALITY_GATE_RETRIES", 2);
+if (!Number.isInteger(qualityGateRetries) || qualityGateRetries < 0) {
+    throw new Error("Invalid QUALITY_GATE_RETRIES: expected a non-negative integer.");
+}
+
 const maxReferenceImages = getNumber("MAX_REFERENCE_IMAGES", 5);
 if (!Number.isInteger(maxReferenceImages) || maxReferenceImages < 2 || maxReferenceImages > 5) {
     throw new Error("Invalid MAX_REFERENCE_IMAGES: expected an integer from 2 to 5.");
@@ -193,6 +207,10 @@ export const CONFIG = {
     // Image provider selection and Grok settings.
     imageApi,
     moderationFallback,
+    qualityGateEnabled,
+    qualityGateApi,
+    qualityGateModel: process.env.QUALITY_GATE_MODEL || "",
+    qualityGateRetries,
     grokApiKey: process.env.GROK_API_KEY,
     grokImageModel:
         process.env.GROK_IMAGE_MODEL || "grok-imagine-image-2.0",

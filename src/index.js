@@ -341,6 +341,10 @@ async function main() {
         return;
     }
 
+    if (CONFIG.qualityGateEnabled && !CONFIG.qualityGateModel.trim()) {
+        throw new Error("QUALITY_GATE_MODEL is required when QUALITY_GATE_ENABLED=true.");
+    }
+
     if (animateNumbers === null && CONFIG.imageApi === "grok" && !CONFIG.grokApiKey) {
         throw new Error("GROK_API_KEY is missing (required by IMAGE_API=grok).");
     }
@@ -361,9 +365,41 @@ async function main() {
         throw new Error("BYTEPLUS_API_KEY is missing (required by MODERATION_FALLBACK=byteplus).");
     }
 
+    if (animateNumbers === null && CONFIG.qualityGateEnabled) {
+        const keyByProvider = {
+            openai: CONFIG.apiKey,
+            grok: CONFIG.grokApiKey,
+            byteplus: CONFIG.byteplusApiKey
+        };
+        const keyNameByProvider = {
+            openai: "OPENAI_API_KEY",
+            grok: "GROK_API_KEY",
+            byteplus: "BYTEPLUS_API_KEY"
+        };
+        if (!keyByProvider[CONFIG.qualityGateApi]) {
+            throw new Error(`${keyNameByProvider[CONFIG.qualityGateApi]} is missing (required by QUALITY_GATE_API=${CONFIG.qualityGateApi}).`);
+        }
+    }
+
     const imageClient = animateNumbers === null &&
         (CONFIG.imageApi === "openai" || CONFIG.moderationFallback === "openai")
         ? new OpenAI({ apiKey: CONFIG.apiKey })
+        : null;
+
+    const qualityClient = animateNumbers === null && CONFIG.qualityGateEnabled
+        ? new OpenAI({
+            apiKey: CONFIG.qualityGateApi === "openai"
+                ? CONFIG.apiKey
+                : CONFIG.qualityGateApi === "grok"
+                    ? CONFIG.grokApiKey
+                    : CONFIG.byteplusApiKey,
+            ...(CONFIG.qualityGateApi === "grok" && {
+                baseURL: CONFIG.grokApiBaseUrl
+            }),
+            ...(CONFIG.qualityGateApi === "byteplus" && {
+                baseURL: CONFIG.byteplusEndpoint.replace(/\/images\/generations\/?$/, "")
+            })
+        })
         : null;
 
     if (rerenderNumbers !== null) {
@@ -372,6 +408,7 @@ async function main() {
         for (const imageNumber of rerenderNumbers) {
             const result = await rerenderSingleImage(
                 imageClient,
+                qualityClient,
                 seriesDir,
                 plan,
                 seriesConfig,
@@ -411,6 +448,7 @@ async function main() {
 
     await generateSeries(
         imageClient,
+        qualityClient,
         seriesDir,
         plan,
         seriesConfig,
