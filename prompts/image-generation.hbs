@@ -27,3 +27,11 @@ The continuity reference image is in portrait orientation, but the current image
 IMAGE-SPECIFIC CONTINUITY GUIDANCE
 {{{continuityHint}}}
 {{/if}}
+{{#if qualityFeedback}}
+
+ADDITIONAL QUALITY INFORMATION
+Apply every correction below to this render while preserving the original scene prompt, reference sheets, and continuity requirements. These corrections address flaws found in earlier quality reviews:
+{{#each qualityFeedback}}
+- Feedback from failed review {{attempt}}: {{{instruction}}}
+{{/each}}
+{{/if}}

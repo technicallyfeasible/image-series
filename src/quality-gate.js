@@ -59,13 +59,23 @@ export async function judgeImage(client, imageFile, prompt, references = []) {
         throw new Error("Quality judge score must be a number from 0 to 10.");
     }
     if (typeof judgment.pass !== "boolean") throw new Error("Quality judge pass must be a boolean.");
-    if (!Array.isArray(judgment.major_flaws) || typeof judgment.summary !== "string") {
-        throw new Error("Quality judge response must include major_flaws and summary.");
+    if (!Array.isArray(judgment.major_flaws) || typeof judgment.summary !== "string" || !Array.isArray(judgment.retry_feedback)) {
+        throw new Error("Quality judge response must include major_flaws, summary, and retry_feedback.");
+    }
+    const retryFeedback = judgment.retry_feedback.map(item => {
+        if (typeof item !== "string" || !item.trim()) {
+            throw new Error("Quality judge retry_feedback entries must be non-empty strings.");
+        }
+        return item.trim();
+    });
+    if (!judgment.pass && retryFeedback.length === 0) {
+        throw new Error("A failed quality judgment must include at least one retry_feedback correction.");
     }
     return {
         score: judgment.score,
         pass: judgment.pass,
         majorFlaws: judgment.major_flaws.map(String),
+        retryFeedback,
         summary: judgment.summary,
         costUsd: null
     };

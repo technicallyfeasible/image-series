@@ -115,6 +115,7 @@ async function generateQualityGatedImage(judgeClient, prompt, outputFile, render
 
     let best = null;
     const candidates = [];
+    const accumulatedFeedback = [];
     try {
         for (let attempt = 0; attempt <= CONFIG.qualityGateRetries; attempt++) {
             const parsed = path.parse(outputFile);
@@ -122,7 +123,7 @@ async function generateQualityGatedImage(judgeClient, prompt, outputFile, render
                 parsed.dir,
                 `.${parsed.name}.quality-${process.pid}-${Date.now()}-${attempt}${parsed.ext}`
             );
-            const candidateFile = await renderCandidate(candidateOutput);
+            const candidateFile = await renderCandidate(candidateOutput, accumulatedFeedback);
             if (!candidateFile) continue;
             candidates.push(candidateFile);
 
@@ -148,6 +149,12 @@ async function generateQualityGatedImage(judgeClient, prompt, outputFile, render
             if (judgment.pass) {
                 best = { file: candidateFile, score: judgment.score, pass: true };
                 break;
+            }
+            for (const instruction of judgment.retryFeedback) {
+                accumulatedFeedback.push({ attempt: attempt + 1, instruction });
+            }
+            if (judgment.retryFeedback.length) {
+                console.log(`Feedback for next render: ${judgment.retryFeedback.join("; ")}`);
             }
             if (attempt < CONFIG.qualityGateRetries) {
                 console.log(`Quality check failed; rendering retry ${attempt + 1}/${CONFIG.qualityGateRetries}.`);
@@ -329,7 +336,8 @@ export async function generateImage(
     previousImageFile = null,
     skipExisting = false,
     continuityHint = "",
-    orientationChange = null
+    orientationChange = null,
+    qualityFeedback = []
 ) {
     const existingFile = findExistingImageFile(outputFile);
 
@@ -403,7 +411,8 @@ export async function generateImage(
             orientationChange?.to === "portrait",
         portraitToLandscape: orientationChange?.from === "portrait" &&
             orientationChange?.to === "landscape",
-        previousImageNumber: previousImageFile ? imageFiles.length : ""
+        previousImageNumber: previousImageFile ? imageFiles.length : "",
+        qualityFeedback
     }).trim();
 
     const maxRetries = CONFIG.moderationErrorRetries;
@@ -639,7 +648,7 @@ export async function generateSeries(
                 qualityClient,
                 image.prompt,
                 outputFile,
-                candidateOutput => generateImage(
+                (candidateOutput, qualityFeedback) => generateImage(
                     client,
                     image.prompt,
                     image.orientation,
@@ -651,7 +660,8 @@ export async function generateSeries(
                     previousImageFile,
                     resume,
                     image.continuity_hint,
-                    orientationChange
+                    orientationChange,
+                    qualityFeedback
                 ),
                 qualityGateReferencesFor(image, references)
             );
@@ -772,7 +782,7 @@ export async function rerenderSingleImage(
         qualityClient,
         image.prompt,
         outputFile,
-        candidateOutput => generateImage(
+        (candidateOutput, qualityFeedback) => generateImage(
             client,
             image.prompt,
             image.orientation,
@@ -784,7 +794,8 @@ export async function rerenderSingleImage(
             previousImageFile,
             false,
             image.continuity_hint,
-            orientationChange
+            orientationChange,
+            qualityFeedback
         ),
         qualityGateReferencesFor(image, references)
     );
