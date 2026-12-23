@@ -85,8 +85,33 @@ function preserveUngradedCandidates(candidateFiles, outputFile) {
     return preservedFiles;
 }
 
-async function generateQualityGatedImage(judgeClient, prompt, outputFile, renderCandidate) {
+function qualityGateReferencesFor(image, references) {
+    if (!CONFIG.qualityGateIncludeReferences) return [];
+    return [
+        ...references.characterFiles.map((file, index) => ({
+            label: `Character sheet for ${image.subjects[index]}`,
+            file
+        })),
+        {
+            label: `Location sheet for ${references.locationName}`,
+            file: references.locationFile
+        }
+    ];
+}
+
+async function generateQualityGatedImage(judgeClient, prompt, outputFile, renderCandidate, qualityReferences = []) {
     if (!CONFIG.qualityGateEnabled) return renderCandidate(outputFile);
+
+    if (CONFIG.qualityGateIncludeReferences) {
+        console.log(
+            `Quality review references for ${path.basename(outputFile)}: ` +
+            (qualityReferences.length
+                ? qualityReferences.map(reference => `${reference.label} (${path.basename(reference.file)})`).join(", ")
+                : "none")
+        );
+    } else {
+        console.log(`Quality review references for ${path.basename(outputFile)}: disabled.`);
+    }
 
     let best = null;
     const candidates = [];
@@ -103,7 +128,7 @@ async function generateQualityGatedImage(judgeClient, prompt, outputFile, render
 
             let judgment;
             try {
-                judgment = await judgeImage(judgeClient, candidateFile, prompt);
+                judgment = await judgeImage(judgeClient, candidateFile, prompt, qualityReferences);
             } catch (error) {
                 const preservedFiles = preserveUngradedCandidates(candidates, outputFile);
                 error.message = `${error.message} Generated candidate images were preserved without quality review: ${preservedFiles.join(", ")}.`;
@@ -627,7 +652,8 @@ export async function generateSeries(
                     resume,
                     image.continuity_hint,
                     orientationChange
-                )
+                ),
+                qualityGateReferencesFor(image, references)
             );
 
         if (willSkipExisting) {
@@ -759,7 +785,8 @@ export async function rerenderSingleImage(
             false,
             image.continuity_hint,
             orientationChange
-        )
+        ),
+        qualityGateReferencesFor(image, references)
     );
 
     console.log("\nRe-render completed.");

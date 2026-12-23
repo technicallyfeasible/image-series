@@ -23,15 +23,27 @@ function imageDataUrl(filename) {
     return `data:${mimeType};base64,${fs.readFileSync(filename).toString("base64")}`;
 }
 
-export async function judgeImage(client, imageFile, prompt) {
+export async function judgeImage(client, imageFile, prompt, references = []) {
+    const includeReferences = CONFIG.qualityGateIncludeReferences && references.length > 0;
     const result = await client.chat.completions.create({
         model: CONFIG.qualityGateModel,
         response_format: { type: "json_object" },
         messages: [{
             role: "user",
             content: [
-                { type: "text", text: qualityGatePromptTemplate({ scenePrompt: prompt }).trim() },
-                { type: "image_url", image_url: { url: imageDataUrl(imageFile), detail: "high" } }
+                {
+                    type: "text",
+                    text: qualityGatePromptTemplate({
+                        scenePrompt: prompt,
+                        includeReferences,
+                        references: includeReferences ? references : []
+                    }).trim()
+                },
+                { type: "image_url", image_url: { url: imageDataUrl(imageFile), detail: "high" } },
+                ...(includeReferences ? references.map(reference => ({
+                    type: "image_url",
+                    image_url: { url: imageDataUrl(reference.file), detail: "high" }
+                })) : [])
             ]
         }]
     });

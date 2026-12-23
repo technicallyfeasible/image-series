@@ -175,10 +175,6 @@ All settings are optional unless noted. Defaults are defined in `src/config.js`.
 | `BYTEPLUS_ENDPOINT` | `https://ark.ap-southeast.bytepluses.com/api/v3/images/generations` | ModelArk image generation endpoint. |
 | `BYTEPLUS_IMAGE_MODEL` | `dola-seedream-5-0-pro-260628` | BytePlus ModelArk image model or endpoint ID. |
 | `MODERATION_FALLBACK` | unset | Optional alternate image provider (`openai`, `grok`, or `byteplus`) used after the primary provider exhausts moderation retries. Must differ from `IMAGE_API`. |
-| `QUALITY_GATE_ENABLED` | `false` | Set to `true` to judge each rendered series image and automatically retry images the judge fails. |
-| `QUALITY_GATE_API` | `openai` | Vision-capable quality judge API: `openai`, `grok`, or `byteplus`. Uses that provider's configured API key. |
-| `QUALITY_GATE_MODEL` | unset | Required when the quality gate is enabled. Choose a fast, low-cost model for the selected API that accepts image input. |
-| `QUALITY_GATE_RETRIES` | `2` | Number of additional renders after the first image fails quality review. Must be a non-negative integer. |
 | `OPENAI_IMAGE_MODEL` | `gpt-image-2.6-sunburst` | OpenAI image model. |
 | `OPENAI_IMAGE_QUALITY` | `high` | OpenAI image quality. |
 | `IMAGE_FORMAT` | `jpeg` | Requested output format: `jpeg`, `jpg`, `png`, or `webp`. Actual file extensions follow the returned image format. |
@@ -194,11 +190,27 @@ All settings are optional unless noted. Defaults are defined in `src/config.js`.
 | `MODERATION_ERROR_RETRIES` | `1` | Additional attempts after a provider reports a moderation rejection. |
 | `MAX_REFERENCE_IMAGES` | `5` | Maximum attached references including character sheets, location, and optional previous photograph (2-5). Grok supports up to 5 source images per edit. |
 
-When enabled, the quality judge receives the original scene prompt and each rendered candidate. It returns a pass/fail decision and a score from 0 to 10. The judge decides pass/fail based on whether the image has major flaws; the score is not compared with a configurable threshold. Major anatomy or physics errors should fail, along with other obvious defects such as bad poses, malformed or duplicated objects, and clear scene mismatches. Generation stops at the first passing candidate. If all candidates fail, the highest scoring candidate is saved (the earliest candidate wins a score tie). The selected candidate becomes the canonical image filename. Every other generated attempt is preserved under numbered suffixes for manual inspection, and any pre-existing canonical image is moved to the highest suffix after those attempts. If the judge API errors, all generated candidates are preserved and the error reports their paths.
-
 For Grok, the requested aspect ratio must be supported by its image endpoint. See `.env.example` for a commented template of these settings.
 
 Image generation attaches one character sheet per listed subject, the selected location sheet, and optionally the previous image. The default five-image cap therefore allows up to four subjects without continuity, or three with continuity. Grok Imagine supports up to five source images per edit; the shared cap keeps requests within that stricter provider limit.
+
+## Quality gate
+
+The quality gate independently reviews rendered images for major visual flaws and can retry failed images. It is disabled by default.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `QUALITY_GATE_ENABLED` | `false` | Set to `true` to judge each rendered series image and automatically retry images the judge fails. |
+| `QUALITY_GATE_INCLUDE_REFERENCES` | `false` | Set to `true` to attach the scene's character sheets and location sheet to quality reviews and judge consistency against them. |
+| `QUALITY_GATE_API` | `openai` | Vision-capable quality judge API: `openai`, `grok`, or `byteplus`. Uses that provider's configured API key. |
+| `QUALITY_GATE_MODEL` | unset | Required when the quality gate is enabled. Choose a fast, low-cost model for the selected API that accepts image input. |
+| `QUALITY_GATE_RETRIES` | `2` | Number of additional renders after the first image fails quality review. Must be a non-negative integer. |
+
+The judge receives the original scene prompt and each rendered candidate. It returns its own pass/fail decision and a score from 0 to 10; the score is not compared with a configurable threshold. Major anatomy or physics errors should fail, along with other obvious defects such as bad poses, malformed or duplicated objects, and clear scene mismatches.
+
+When `QUALITY_GATE_INCLUDE_REFERENCES=true`, the judge also receives the current scene's character sheets and location sheet. It checks character identity and persistent environment details against those references. Clear major mismatches should fail, including changed or duplicated furnishings such as pillows even when the overall composition matches. The console logs the names of the reference files sent for each quality review.
+
+Generation stops at the first passing candidate. If all candidates fail, the highest-scoring candidate becomes the canonical image (the earliest candidate wins a score tie). Other generated attempts are preserved under numbered suffixes for manual inspection, and any pre-existing canonical image is moved to the highest suffix after those attempts. If the judge API errors, all generated candidates are preserved and their paths are included in the error.
 
 ## Files produced
 

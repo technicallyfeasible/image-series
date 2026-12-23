@@ -5,3 +5,4 @@
 - When adding or changing environment settings, update `src/config.js`, `.env.example`, and the environment settings documentation in `readme.md` together.
 - Keep generated series artifacts in the configured series folder and preserve the existing output naming and resume behavior unless a feature explicitly changes them.
 - Do not commit API keys or other secrets.
+- Use Conventional Commits for all commit messages (for example, `feat(quality-gate): include reference sheets in reviews`).

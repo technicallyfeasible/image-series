@@ -101,6 +101,14 @@ if (qualityGateEnabledSetting !== undefined && !["true", "false"].includes(quali
     throw new Error("Invalid QUALITY_GATE_ENABLED: expected true or false.");
 }
 const qualityGateEnabled = qualityGateEnabledSetting?.toLowerCase() === "true";
+const qualityGateIncludeReferencesSetting = process.env.QUALITY_GATE_INCLUDE_REFERENCES;
+if (
+    qualityGateIncludeReferencesSetting !== undefined &&
+    !["true", "false"].includes(qualityGateIncludeReferencesSetting.toLowerCase())
+) {
+    throw new Error("Invalid QUALITY_GATE_INCLUDE_REFERENCES: expected true or false.");
+}
+const qualityGateIncludeReferences = qualityGateIncludeReferencesSetting?.toLowerCase() === "true";
 const qualityGateApi = (process.env.QUALITY_GATE_API || "openai").trim().toLowerCase();
 if (!["openai", "grok", "byteplus"].includes(qualityGateApi)) {
     throw new Error(`Invalid QUALITY_GATE_API: ${qualityGateApi}. Supported values: openai, grok, byteplus.`);
@@ -208,6 +216,7 @@ export const CONFIG = {
     imageApi,
     moderationFallback,
     qualityGateEnabled,
+    qualityGateIncludeReferences,
     qualityGateApi,
     qualityGateModel: process.env.QUALITY_GATE_MODEL || "",
     qualityGateRetries,
